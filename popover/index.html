@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakuga Popover</title>
+<style>
+  :root { --page: #ffffff; --text: #1d1a4a; --mute: #8580b0; --line: #dcdaf0; --chip: #f4f3fc; }
+  * { box-sizing: border-box; }
+  html { overflow-x: clip; background: var(--page); }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--page); color: var(--text); font: 15px/1.45 -apple-system, "Helvetica Neue", "Segoe UI", sans-serif; overflow-x: clip; }
+  main { width: min(680px, 100vw - 32px); padding: 40px 0 64px; }
+  h1 { margin: 0; font: italic 800 26px/1.1 "Avenir Next", "Nunito", -apple-system, "Segoe UI", sans-serif; }
+  .sub { margin: 4px 0 0; color: var(--mute); }
+  .stage { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; min-height: 220px; padding: 36px 0 24px; }
+  .grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .act {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 6px 8px; border: 2px solid #1d1a4a; border-radius: 9px;
+    background: #f0eeff; color: #1d1a4a; font: 800 12px/1.2 inherit;
+    box-shadow: 2px 2px 0 #b8b3ff; cursor: pointer;
+  }
+  .act:hover { background: #fff; }
+  .act.acc { background: #ff5fa8; color: #fff; box-shadow: 2px 2px 0 #1d1a4a; }
+  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border: 1.5px solid var(--line); border-radius: 999px; background: none; color: inherit; font: 600 13px/1 inherit; cursor: pointer; }
+  .pill:hover { border-color: var(--text); background: var(--chip); }
+  .hint, .said { margin: 0 4px; color: var(--mute); text-align: center; } .said { min-height: 1.45em; margin-top: 8px; font-size: 13px; }
+  .embed body { place-items: start center; min-height: 0; } .embed h1, .embed .sub, .embed .hint { display: none; } .embed main { padding: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Popover</h1>
+  <p class="sub">Anchored manga speech-bubble popover for rich interactive panels, with halftone header, spring tilt settle, puffs, pink corner wedges, and auto-flip placement.</p>
+  <div class="stage">
+    <sakuga-popover id="el" label="Quick Panel" heading="Companion Controls" subtitle="Pick a mini action or toggle" align="end" halftone close-button compact dot dot-tone="green">
+      <div class="grid">
+        <button type="button" class="act acc" data-act="Pat">Pat</button>
+        <button type="button" class="act" data-act="Flip">Backflip</button>
+        <button type="button" class="act" data-act="Dash">Dash</button>
+        <button type="button" class="act" data-act="Coffee">Coffee</button>
+        <button type="button" class="act" data-act="Code">Code</button>
+        <button type="button" class="act" data-act="Nap">Nap</button>
+      </div>
+      <div slot="footer" style="display:flex;align-items:center;justify-content:space-between;width:100%;font-size:12px;font-weight:700">
+        <span>Auto-patrol: ON</span>
+        <button type="button" class="act" data-act="Reset">Reset</button>
+      </div>
+    </sakuga-popover>
+  </div>
+  <div class="acts">
+    <button type="button" class="pill" id="pulse">Pulse trigger</button>
+    <button type="button" class="pill" id="align">Align: end</button>
+    <button type="button" class="pill" id="variant">Variant: default</button>
+  </div>
+  <p class="hint">Click the trigger, press ArrowDown, or Escape to close. Clicking outside closes the panel; clicks inside keep it open.</p>
+  <p class="said" aria-live="polite"></p>
+</main>
+<script src="popover.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+if (Q.get('embed') === '1') document.documentElement.classList.add('embed');
+const el = document.getElementById('el');
+const say = (t) => { document.querySelector('.said').textContent = t; };
+el.addEventListener('open', () => say('popover opened'));
+el.addEventListener('close', () => say('popover closed'));
+for (const b of el.querySelectorAll('[data-act]')) {
+  b.addEventListener('click', () => say(`action: ${b.dataset.act}`));
+}
+document.getElementById('pulse').addEventListener('click', () => { el.pulse(); say('pulse()'); });
+document.getElementById('align').addEventListener('click', (e) => {
+  const next = el.align === 'end' ? 'start' : el.align === 'start' ? 'center' : 'end';
+  el.align = next;
+  e.currentTarget.textContent = `Align: ${next}`;
+  say(`align: ${next}`);
+});
+document.getElementById('variant').addEventListener('click', (e) => {
+  const cur = el.getAttribute('trigger-variant') || 'default';
+  const next = cur === 'default' ? 'surface' : cur === 'surface' ? 'ghost' : 'default';
+  if (next === 'default') el.removeAttribute('trigger-variant');
+  else el.setAttribute('trigger-variant', next);
+  e.currentTarget.textContent = `Variant: ${next}`;
+  say(`trigger-variant: ${next}`);
+});
+</script>
+</body>
+</html>

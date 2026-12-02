@@ -291,7 +291,21 @@ canvas.back{position:absolute;left:-160px;top:-160px;width:calc(100% + 320px);he
 // The base for every component: a shadow root built on first connect, one frame callback on the shared clock while it is on the page.
 class Base extends HTMLElement {
   constructor() { super(); this.root = this.attachShadow({ mode: 'open', delegatesFocus: !!this.constructor.delegates }); if (this.constructor.formAssociated) this.internals = this.attachInternals(); }
+  get petSurface() {
+    const value = this.getAttribute('pet-surface')?.trim().toLowerCase();
+    return value !== undefined && value !== 'false' && value !== '0';
+  }
+  set petSurface(enabled) {
+    if (enabled) this.setAttribute('pet-surface', '');
+    else this.removeAttribute('pet-surface');
+  }
+  get petSurfaceElement() { return this; }
   connectedCallback() {
+    if (Object.hasOwn(this, 'petSurface')) {
+      const enabled = this.petSurface;
+      delete this.petSurface;
+      this.petSurface = enabled;
+    }
     // a component built from its <option>s waits until the parser has read them
     if (!this.ready && this.constructor.fromChildren && document.readyState === 'loading') { if (!this.waiting) { this.waiting = true; document.addEventListener('DOMContentLoaded', () => { this.waiting = false; if (this.isConnected) this.connectedCallback(); }, { once: true }); } return; }
     if (!this.ready) { this.ready = true; this.root.innerHTML = `<style>${BASE_CSS}${this.constructor.css || ''}</style>${this.render()}`; this.setup(); }

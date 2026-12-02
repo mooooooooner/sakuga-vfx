@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakuga Countdown</title>
+<style>
+  :root { --page: #ffffff; --text: #1d1a4a; --mute: #8580b0; }
+  html { overflow-x: clip; background: var(--page); }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--page); color: var(--text); font: 15px/1.45 -apple-system, "Helvetica Neue", "Segoe UI", sans-serif; overflow-x: clip; }
+  main { width: min(640px, 100vw - 32px); padding: 40px 0 60px; }
+  h1 { margin: 0; font: italic 800 26px/1.1 "Avenir Next", "Nunito", -apple-system, "Segoe UI", sans-serif; }
+  .sub { margin: 4px 0 0; color: var(--mute); }
+  .stage { display: flex; flex-direction: column; align-items: center; gap: 28px; padding: 46px 0 22px; }
+  .bar-demo { width: 100%; margin-top: 10px; }
+  .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+  .preset { padding: 7px 13px; border: 2.4px solid #1d1a4a; border-radius: 10px; background: #fff; color: #1d1a4a; font: 800 13px/1.2 inherit; cursor: pointer; box-shadow: 3px 3px 0 #b8b3ff; }
+  .preset:hover { transform: translateY(-1px); }
+  .preset.hot { background: #ff5fa8; color: #fff; box-shadow: 3px 3px 0 #1d1a4a; }
+  .preset.pri { background: #8f8df7; color: #fff; box-shadow: 3px 3px 0 #1d1a4a; }
+  .hint, .said { margin: 0 4px; color: var(--mute); }
+  .said { min-height: 1.45em; margin-top: 10px; font-size: 13px; }
+  .embed body { place-items: start center; min-height: 0; }
+  .embed h1, .embed .sub, .embed .hint, .embed .bar-demo { display: none; }
+  .embed main { padding: 0; }
+  .embed .stage { padding: 36px 0 12px; gap: 18px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Countdown</h1>
+  <p class="sub">Cel-shaded anime chronometer with split-flap digits, escalating urgent phase, detonation burst, and slash cancel.</p>
+  <div class="stage">
+    <sakuga-countdown
+      id="el"
+      duration="18"
+      warn-at="10"
+      urgent-at="6"
+      label="Auto Submit"
+      warn-label="SOON"
+      urgent-label="FINAL!"
+      done-label="SUBMITTED!"
+      show-eta
+      show-controls
+      show-add
+    ></sakuga-countdown>
+    <div class="controls">
+      <button id="btn-start" class="preset pri" type="button">Start 18s</button>
+      <button id="btn-urgent" class="preset hot" type="button">Jump to 5s</button>
+      <button id="btn-finish" class="preset" type="button">Finish Now</button>
+      <button id="btn-reset" class="preset" type="button">Reset</button>
+    </div>
+    <div class="bar-demo">
+      <sakuga-countdown id="el-bar" variant="bar" duration="90" warn-at="30" urgent-at="10" label="Auto submitting in" show-eta running></sakuga-countdown>
+    </div>
+  </div>
+  <p class="hint">Try Start 18s, Jump to 5s for the urgent ゴゴゴゴ phase, Finish Now for ドン!, or Cancel for the crescent slash.</p>
+  <p class="said" aria-live="polite"></p>
+</main>
+<script src="countdown.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+if (Q.get('embed') === '1') document.documentElement.classList.add('embed');
+const say = (t) => { document.querySelector('.said').textContent = t; };
+const el = document.getElementById('el');
+document.getElementById('btn-start').addEventListener('click', () => { el.start(18); say('started 18s'); });
+document.getElementById('btn-urgent').addEventListener('click', () => { el.start(5); say('jumped to 5s (urgent!)'); });
+document.getElementById('btn-finish').addEventListener('click', () => { el.finish('manual'); });
+document.getElementById('btn-reset').addEventListener('click', () => { el.reset(18); say('reset'); });
+el.addEventListener('sakuga:phase', (e) => say(`phase -> ${e.detail.phase} (${Math.ceil(e.detail.remaining)}s left)`));
+el.addEventListener('sakuga:complete', (e) => say(`sakuga:complete (${e.detail.reason})`));
+el.addEventListener('sakuga:cancel', (e) => say(`sakuga:cancel (${Math.ceil(e.detail.remaining)}s left)`));
+</script>
+</body>
+</html>

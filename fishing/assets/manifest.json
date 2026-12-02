@@ -1,0 +1,952 @@
+{
+  "scenes/spot1_reed.webp": {
+    "w": 1280,
+    "h": 853,
+    "kind": "scene"
+  },
+  "fish/grass_carp.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/silver_carp.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/largemouth_bass.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/crucian_carp.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/river_crab.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/pond_turtle.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "gear/set01_bamboo/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set01_bamboo/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set01_bamboo/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set01_bamboo/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set01_bamboo/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set01_bamboo/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set01_bamboo/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set01_bamboo/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "scenes/spot2_coral.webp": {
+    "w": 1280,
+    "h": 853,
+    "kind": "scene"
+  },
+  "scenes/spot3_abyss.webp": {
+    "w": 1280,
+    "h": 853,
+    "kind": "scene"
+  },
+  "scenes/spot4_neon.webp": {
+    "w": 1280,
+    "h": 853,
+    "kind": "scene"
+  },
+  "scenes/spot5_cosmos.webp": {
+    "w": 1280,
+    "h": 853,
+    "kind": "scene"
+  },
+  "scenes/spot6_eldritch.webp": {
+    "w": 1280,
+    "h": 853,
+    "kind": "scene"
+  },
+  "fish/tricolor_koi.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/giant_catfish.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/kappa_hat.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/golden_koi_king.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/clownfish.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/pufferfish.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/sea_turtle.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/electric_eel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/manta_ray.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/pirate_compass.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/hammerhead_shark.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/orca_whale.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/sunken_crown.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/ancient_mosasaur.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/anglerfish.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/nautilus.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/oarfish.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/vampire_squid.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/thermal_crab.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/atlantis_watch.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/giant_squid.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/megalodon.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/blue_whale.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/abyssal_kraken.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/sky_flyingfish.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/cloud_jelly.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/weather_balloon.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/cyber_tuna.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/drone_koi.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/lost_satellite.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/sky_beluga.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/neon_ray.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/classic_ufo.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/sky_kunpeng.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/photon_ray.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/comet_jelly.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/astro_helmet.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/meteor_crab.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/dyson_shard.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/warp_seahorse.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/nebula_dragon.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/blackhole_whale.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/star_destroyer.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/supernova_phoenix.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/tentacle_eel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/sanity_page.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/void_eye_fish.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/klein_bottle.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/deep_one_idol.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/time_fossil.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "fish"
+  },
+  "fish/star_spawn.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/primordial_leviathan.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/old_one_cthulhu.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "fish/sakuga_keyframe.webp": {
+    "w": 384,
+    "h": 384,
+    "kind": "fish_hero"
+  },
+  "gear/set02_koi/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set02_koi/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set02_koi/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set02_koi/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set02_koi/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set02_koi/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set02_koi/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set02_koi/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set03_pirate/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set03_pirate/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set03_pirate/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set03_pirate/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set03_pirate/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set03_pirate/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set03_pirate/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set03_pirate/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set04_volt/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set04_volt/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set04_volt/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set04_volt/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set04_volt/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set04_volt/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set04_volt/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set04_volt/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set05_sub/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set05_sub/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set05_sub/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set05_sub/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set05_sub/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set05_sub/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set05_sub/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set05_sub/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set06_ghost/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set06_ghost/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set06_ghost/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set06_ghost/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set06_ghost/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set06_ghost/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set06_ghost/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set06_ghost/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set07_cyber/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set07_cyber/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set07_cyber/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set07_cyber/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set07_cyber/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set07_cyber/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set07_cyber/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set07_cyber/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set08_wind/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set08_wind/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set08_wind/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set08_wind/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set08_wind/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set08_wind/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set08_wind/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set08_wind/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set09_singularity/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set09_singularity/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set09_singularity/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set09_singularity/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set09_singularity/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set09_singularity/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set09_singularity/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set09_singularity/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set10_quantum/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set10_quantum/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set10_quantum/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set10_quantum/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set10_quantum/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set10_quantum/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set10_quantum/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set10_quantum/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set11_eldritch/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set11_eldritch/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set11_eldritch/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set11_eldritch/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set11_eldritch/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set11_eldritch/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set11_eldritch/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set11_eldritch/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set12_sakuga/rod.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set12_sakuga/reel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set12_sakuga/line.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set12_sakuga/bobber.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set12_sakuga/hook.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set12_sakuga/hat.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set12_sakuga/creel.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "gear/set12_sakuga/emblem.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "gear"
+  },
+  "chests/chest_1_closed.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_2_closed.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_3_closed.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_4_closed.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_5_closed.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_6_closed.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_1_open.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_2_open.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_3_open.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_4_open.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_5_open.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "chests/chest_6_open.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "chest"
+  },
+  "spirits/bubble_slime.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "spirit"
+  },
+  "spirits/mimic_pup.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "spirit"
+  },
+  "spirits/koi_spirit.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "spirit"
+  },
+  "spirits/volt_chick.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "spirit"
+  },
+  "spirits/clockwork_finch.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "spirit"
+  },
+  "spirits/chrono_moth.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "spirit"
+  },
+  "spirits/quantum_cube.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "spirit"
+  },
+  "spirits/mini_cthulhu.webp": {
+    "w": 256,
+    "h": 256,
+    "kind": "spirit"
+  },
+  "icons/coin_tuna.webp": {
+    "w": 192,
+    "h": 192,
+    "kind": "icon"
+  },
+  "icons/dust_star.webp": {
+    "w": 192,
+    "h": 192,
+    "kind": "icon"
+  },
+  "icons/crystal_abyss.webp": {
+    "w": 192,
+    "h": 192,
+    "kind": "icon"
+  },
+  "icons/spirit_egg.webp": {
+    "w": 192,
+    "h": 192,
+    "kind": "icon"
+  },
+  "icons/bait_giant.webp": {
+    "w": 192,
+    "h": 192,
+    "kind": "icon"
+  },
+  "icons/bait_chest.webp": {
+    "w": 192,
+    "h": 192,
+    "kind": "icon"
+  },
+  "icons/bait_mutant.webp": {
+    "w": 192,
+    "h": 192,
+    "kind": "icon"
+  },
+  "icons/bait_turbo.webp": {
+    "w": 192,
+    "h": 192,
+    "kind": "icon"
+  }
+}

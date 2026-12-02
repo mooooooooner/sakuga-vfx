@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakuga Account Menu</title>
+<style>
+  :root { --page: #ffffff; --text: #1d1a4a; --mute: #8580b0; --line: #dcdaf0; --chip: #f4f3fc; }
+  * { box-sizing: border-box; }
+  html { overflow-x: clip; background: var(--page); }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--page); color: var(--text); font: 15px/1.45 -apple-system, "Helvetica Neue", "Segoe UI", sans-serif; overflow-x: clip; }
+  main { width: min(680px, 100vw - 32px); padding: 40px 0 64px; }
+  h1 { margin: 0; font: italic 800 26px/1.1 "Avenir Next", "Nunito", -apple-system, "Segoe UI", sans-serif; }
+  .sub { margin: 4px 0 0; color: var(--mute); }
+  .stage { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 16px; min-height: 220px; padding: 36px 0 24px; }
+  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border: 1.5px solid var(--line); border-radius: 999px; background: none; color: inherit; font: 600 13px/1 inherit; cursor: pointer; }
+  .pill:hover { border-color: var(--text); background: var(--chip); }
+  .hint, .said { margin: 0 4px; color: var(--mute); text-align: center; } .said { min-height: 1.45em; margin-top: 8px; font-size: 13px; }
+  .embed body { place-items: start center; min-height: 0; } .embed h1, .embed .sub, .embed .hint { display: none; } .embed main { padding: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Account Menu</h1>
+  <p class="sub">Compact cel-shaded identity and live-status capsule with a halftone-cornered manga speech-bubble menu card, sliding highlight pill, count badges, checkable toggles, and slash-out sign-out.</p>
+  <div class="stage">
+    <sakuga-account-menu
+      id="el"
+      name="Alex Chen"
+      handle="@alex"
+      badge="Admin"
+      badge-tone="purple"
+      avatar-tone="purple"
+      status="online"
+      status-label="OA Online"
+      status-text="OA Connected · Alex Chen"
+      align="end"
+      compact
+    >
+      <optgroup label="Workspace">
+        <option value="tokens" data-icon="key" data-desc="Manage personal API keys">MCP Tokens</option>
+        <option value="cache" data-icon="trash" data-badge="6" data-badge-tone="pri">Clear Cache</option>
+      </optgroup>
+      <hr>
+      <optgroup label="Account">
+        <option value="alerts" data-icon="bell" data-checkable data-checked data-keep-open>Notifications</option>
+        <option value="password" data-icon="lock">Change Password</option>
+      </optgroup>
+      <hr>
+      <option value="logout" data-icon="logout" data-danger>Sign Out</option>
+    </sakuga-account-menu>
+  </div>
+  <div class="acts">
+    <button type="button" class="pill" id="status">Cycle status</button>
+    <button type="button" class="pill" id="pulse">pulseStatus()</button>
+    <button type="button" class="pill" id="compact">Toggle compact</button>
+  </div>
+  <p class="hint">Click the capsule, navigate with Arrow keys or type-ahead, and pick Sign Out for the danger crescent slash.</p>
+  <p class="said" aria-live="polite"></p>
+</main>
+<script src="account-menu.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+if (Q.get('embed') === '1') document.documentElement.classList.add('embed');
+const el = document.getElementById('el');
+const say = (t) => { document.querySelector('.said').textContent = t; };
+const states = [
+  ['online', 'OA Online', 'OA Connected · Alex Chen'],
+  ['ready', 'OA Ready', 'Credentials saved · Auto-connect'],
+  ['warn', 'Rate Limit', 'Retrying in 12s'],
+  ['offline', 'OA Offline', 'Not connected to OA'],
+];
+let si = 0;
+el.addEventListener('select', (e) => say(`selected: ${e.detail.value}${e.detail.checked !== undefined ? ` (checked=${e.detail.checked})` : ''}`));
+document.getElementById('status').addEventListener('click', () => {
+  si = (si + 1) % states.length;
+  const [st, lbl, txt] = states[si];
+  el.setAttribute('status', st);
+  el.setAttribute('status-label', lbl);
+  el.setAttribute('status-text', txt);
+  say(`status: ${st}`);
+});
+document.getElementById('pulse').addEventListener('click', () => { el.pulseStatus(); say('pulseStatus()'); });
+document.getElementById('compact').addEventListener('click', () => {
+  el.compact = !el.compact;
+  say(`compact: ${el.compact}`);
+});
+</script>
+</body>
+</html>

@@ -21,7 +21,8 @@ class SakugaProgress extends fx.Base {
     .bar i { position: relative; display: block; height: 100%; width: calc(var(--v, 0) * 100%); background: var(--sk-fill); }
     .bar i::before, .bar i::after { content: ""; position: absolute; top: 5px; height: 11px; width: 9px; background: #fff; border-radius: 2px; transform: skewX(-28deg); left: 22px; opacity: .92; }
     .bar i::after { left: 37px; width: 6px; }
-    .pct { display: table; margin: 64px auto 0; padding: 3px 13px 4px; border: 2.5px solid var(--sk-ink); background: var(--sk-card); box-shadow: 5px 5px 0 var(--sk-fill); transform: skewX(-12deg); font: italic 900 21px/1.1 "Marker Felt", "Chalkboard SE", "Comic Sans MS", -apple-system, "Segoe UI", sans-serif; letter-spacing: -.01em; white-space: nowrap; will-change: transform; }`;
+    .pct { position: relative; z-index: 3; display: table; margin: 64px auto 0; padding: 3px 13px 4px; border: 2.5px solid var(--sk-ink); background: var(--sk-card); box-shadow: 5px 5px 0 var(--sk-fill); transform: skewX(-12deg); font: italic 900 21px/1.1 "Marker Felt", "Chalkboard SE", "Comic Sans MS", -apple-system, "Segoe UI", sans-serif; letter-spacing: -.01em; white-space: nowrap; will-change: transform; }
+    canvas.fx-local { position: absolute; left: -64px; top: -140px; width: calc(100% + 128px); height: calc(100% + 230px); pointer-events: none; z-index: 2; }`;
   get value() { return this.goal; }
   get done() { return !!this.doneAt; }
   attributeChangedCallback(name, _, v) { if (!this.box) return; if (name === 'value') this.set(v === null ? 0 : +v); else this.box.setAttribute('aria-label', v || 'Loading'); }
@@ -35,14 +36,20 @@ class SakugaProgress extends fx.Base {
   reset() { this.clear(); this.p = 0; this.goal = 0; }
   clear() { this.doneAt = 0; this.said = false; }
   setup() {
-    this.box = this.$('.prog'); this.bar = this.$('.bar'); this.pct = this.$('.pct'); this.back = this.backLayer();
+    this.box = this.$('.prog'); this.bar = this.$('.bar'); this.pct = this.$('.pct');
+    this.back = this.backLayer();
+    // 局部覆盖画布：让地面线/碎石/云团/对勾留在组件自身的 isolation 层叠上下文里，
+    // 避免浮在弹窗、吸顶栏或其它页面弹层上方。
+    this.frontLocal = this.backLayer();
+    const lc = this.root.firstElementChild;
+    if (lc && lc.tagName === 'CANVAS') { lc.className = 'fx-local'; this.root.append(lc); }
     this.p = 0; this.goal = clamp(+this.getAttribute('value') || 0); this.doneAt = 0; this.said = false; this.t = 0; this.acc = 0; this.spd = 0; this.lastPct = ''; this.vis = false;
     this.lobes = LOBES.map(([x, y, r], i) => ({ x, y, r, ph: rnd(6.28), w: rnd(1.4, 2.6), i }));
     this.peb = [0.14, 0.31, 0.5, 0.69, 0.87].map((u) => ({ u, s: rnd(3.4, 5.6), ph: rnd(6.28), rot: rnd(-0.5, 0.5), lift: new Spring(0, 70, 7), pts: [[-1, 0.4], [-0.5, -0.8], [0.5, -1], [1, 0.1], [0.3, 0.9]].map(([x, y]) => [x * rnd(0.8, 1.2), y * rnd(0.8, 1.2)]) }));
     this.size = new Spring(0, 90, 13); this.lag = new Spring(0, 120, 16); this.ck = new Spring(0, 260, 13); this.tag = new Spring(1, 500, 13); this.rest = new Spring(0, 160, 14);
     this.box.addEventListener('click', () => { if (this.hasAttribute('demo')) this.reset(); });
   }
-  connectedCallback() { super.connectedCallback(); if (this.ready && !this.layer) this.layer = persist((k, tt, dt) => this.paint(tt, dt)); }
+  connectedCallback() { super.connectedCallback(); if (this.ready && !this.layer) this.layer = persist((k, tt, dt) => this.paint(tt, dt), this.frontLocal); }
   disconnectedCallback() { super.disconnectedCallback(); if (this.layer) { this.layer.dead = true; this.layer = null; } }
   // the ground, the pebbles, the cloud and the check: drawn every frame on the effects layer
   paint(tt, dt) {
@@ -67,7 +74,7 @@ class SakugaProgress extends fx.Base {
       const s = 15 * (0.9 + 0.1 * Math.sin(tt * 5)), q = s * 0.14, sp = new Path2D(); g.translate(74, 28); sp.moveTo(0, -s); sp.quadraticCurveTo(q, -q, s * 0.75, 0); sp.quadraticCurveTo(q, q, 0, s); sp.quadraticCurveTo(-q, q, -s * 0.75, 0); sp.quadraticCurveTo(-q, -q, 0, -s); g.fillStyle = P.fill; g.fill(sp); g.strokeStyle = P.ink; g.lineWidth = 2.4; g.stroke(sp); g.restore(); }
   }
   frame(dt) {
-    this.t += dt; const r = this.box.getBoundingClientRect(); this.vis = r.bottom > -80 && r.top < innerHeight + 80;
+    this.t += dt; const r = this.box.getBoundingClientRect(); this.vis = r.width > 0 && r.height > 0 && r.bottom > -80 && r.top < innerHeight + 80;
     const demo = this.hasAttribute('demo');
     if (demo && !this.doneAt) this.goal = Math.min(1, this.goal + dt * (0.14 + 0.115 * Math.sin(this.t * 2.1) + 0.07 * Math.sin(this.t * 4.7)));   // it loads in surges, not at one speed
     const was = this.p; if (!this.doneAt && this.p < this.goal) this.p = Math.min(this.goal, this.p + dt * clamp((this.goal - this.p) * 3, 0.12, 0.9));
@@ -332,7 +339,21 @@ canvas.back{position:absolute;left:-160px;top:-160px;width:calc(100% + 320px);he
 // The base for every component: a shadow root built on first connect, one frame callback on the shared clock while it is on the page.
 class Base extends HTMLElement {
   constructor() { super(); this.root = this.attachShadow({ mode: 'open', delegatesFocus: !!this.constructor.delegates }); if (this.constructor.formAssociated) this.internals = this.attachInternals(); }
+  get petSurface() {
+    const value = this.getAttribute('pet-surface')?.trim().toLowerCase();
+    return value !== undefined && value !== 'false' && value !== '0';
+  }
+  set petSurface(enabled) {
+    if (enabled) this.setAttribute('pet-surface', '');
+    else this.removeAttribute('pet-surface');
+  }
+  get petSurfaceElement() { return this; }
   connectedCallback() {
+    if (Object.hasOwn(this, 'petSurface')) {
+      const enabled = this.petSurface;
+      delete this.petSurface;
+      this.petSurface = enabled;
+    }
     // a component built from its <option>s waits until the parser has read them
     if (!this.ready && this.constructor.fromChildren && document.readyState === 'loading') { if (!this.waiting) { this.waiting = true; document.addEventListener('DOMContentLoaded', () => { this.waiting = false; if (this.isConnected) this.connectedCallback(); }, { once: true }); } return; }
     if (!this.ready) { this.ready = true; this.root.innerHTML = `<style>${BASE_CSS}${this.constructor.css || ''}</style>${this.render()}`; this.setup(); }

@@ -50,6 +50,11 @@ Every effect is drawn in code on one canvas over the page. The lettering was pai
 | [Radar](radar/) | `<sakuga-radar>` | Cel-shaded anime power hexagon / stat radar chart with halftone fills, dual-series comparison, S-rank vertex glints, radial stat drag, and `powerUp()` detonation (`ドン!`). |
 | [Pet](pet/) | `<sakuga-pet>` | Interactive cel-shaded anime desktop mascot (`Koma-Neko` & `Koma-Mecha`) with eye tracking, spring scarf/tail, drag & throw bounce physics, speech bubbles, Combo Fever, and Floating Desktop Mode. |
 | [Command](command/) | `<sakuga-command>` | Iconic `⌘K` / `Ctrl+K` anime spotlight command palette modal with caret dust fuzzy search, spring-sliding highlight capsule, shortcut chips, and danger slash execution. |
+| [Month Cards](month-cards/) | `<sakuga-month-cards>` | Cel-shaded manga monthly telemetry card deck with 4-level intensity stamps, halftone peak screentone, mini high-DPI rhythm sparkline canvases, stacked composition meters, speech-bubble breakdowns, and peak impact bursts. |
+| [Popover](popover/) | `<sakuga-popover>` | Anchored manga speech-bubble popover for rich interactive content with halftone header, auto-hiding footer, spring tilt settle, side puffs, corner wedges, and auto-flip placement. |
+| [Account Menu](account-menu/) | `<sakuga-account-menu>` | Compact cel-shaded identity & live-status capsule with a halftone-cornered speech-bubble menu card, sliding highlight pill, count chips, checkable rows, `pulseStatus()`, and slash-out danger actions. |
+| [Duration](duration/) | `<sakuga-duration>` | Cel-shaded chronometer duration picker with preset stamps, spring-sliding active capsule, split-flap `HH:MM:SS` drums (buttons, input, wheel, swipe, keys), bounds recoil shards, sweet-spot scrubber bar, and live ETA. |
+| [Countdown](countdown/) | `<sakuga-countdown>` | High-DPI anime radial chronometer countdown with spring-flipping split-flap tiles, escalating `warn` / `urgent` (`ゴゴゴゴ`) phases, compact `bar` variant, `ドン!` detonation on finish, and crescent slash cancel. |
 
 ## The look
 

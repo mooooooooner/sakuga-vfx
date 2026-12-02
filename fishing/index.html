@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Koma 异界垂钓录 · Sakuga Idle Fishing</title>
+  <link rel="stylesheet" href="styles/game.css">
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <!-- Top Manga Telemetry HUD -->
+    <header class="top-hud">
+      <div class="brand-cluster">
+        <div class="brand-badge">SAKUGA</div>
+        <div class="brand-titles">
+          <h1>Koma 异界垂钓录</h1>
+          <div class="sub-meta">
+            <span id="hud-spot-name" class="spot-pill">静谧苇塘</span>
+            <span id="hud-angler-lv" class="lv-pill">Lv.1 垂钓见习猫</span>
+            <span id="hud-epm" class="epm-pill">0 🪙/分</span>
+          </div>
+        </div>
+      </div>
+
+      <div class="resource-bar">
+        <div class="res-chip coins" title="鱼币（卖鱼获取，用于强化装备与解锁钓点）">
+          <img src="assets/icons/coin_tuna.webp" alt="" onerror="this.style.display='none'">
+          <span class="res-val" id="res-coins">0</span>
+        </div>
+        <div class="res-chip dust" title="星鳞粉尘（分解多余装备获取，用于工坊定向锻造套装）">
+          <img src="assets/icons/dust_star.webp" alt="" onerror="this.style.display='none'">
+          <span class="res-val" id="res-dust">0</span>
+        </div>
+        <div class="res-chip crystal" title="深渊结晶（史诗以上奇物掉落，用于高阶套装锻造）">
+          <img src="assets/icons/crystal_abyss.webp" alt="" onerror="this.style.display='none'">
+          <span class="res-val" id="res-crystals">0</span>
+        </div>
+        <div class="res-chip egg" id="btn-quick-egg" title="神秘精灵蛋（点击前往孵化）">
+          <img src="assets/icons/spirit_egg.webp" alt="" onerror="this.style.display='none'">
+          <span class="res-val" id="res-eggs">0</span>
+        </div>
+      </div>
+
+      <div class="hud-actions">
+        <button id="btn-char-toggle" class="sk-btn sm" type="button" title="切换 Koma-Neko / Koma-Mecha">🐱 灵猫</button>
+        <button id="btn-zen-toggle" class="sk-btn sm" type="button" title="极简挂机桌宠视角">📺 极简</button>
+        <button id="btn-mute-toggle" class="sk-btn sm" type="button" title="音效开关">🔊</button>
+        <button id="btn-settings" class="sk-btn sm" type="button" title="存档与设置">⚙️</button>
+      </div>
+    </header>
+
+    <!-- Main Split Stage + Control Deck -->
+    <main class="main-grid">
+      <!-- Left / Top: High-DPI Sakuga Fishing Stage -->
+      <section class="stage-column">
+        <div class="stage-card">
+          <canvas id="stage-canvas" aria-label="Koma 垂钓舞台"></canvas>
+
+          <!-- Floating Bottom-Right Quick Stage Controls -->
+          <div class="stage-bar">
+            <div class="fever-meter" id="btn-fever-trigger" title="摸头或钓鱼充能，满 100% 引爆 FEVER！">
+              <div class="fever-fill" id="fever-fill"></div>
+              <span class="fever-label" id="fever-label">🔥 FEVER 0%</span>
+            </div>
+            <div class="stage-btns">
+              <button id="btn-pat-koma" class="sk-btn hot sm" type="button">✋ 摸头</button>
+              <button id="btn-cast-toggle" class="sk-btn pri sm" type="button">🎣 挂机中</button>
+              <button id="btn-quick-chests" class="sk-btn gold sm" type="button">📦 开箱 <span id="badge-chest-total">0</span></button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Active Set Bonuses & Live Catch Ticker Strip -->
+        <div class="status-strip">
+          <div id="active-sets-bar" class="active-sets-bar">
+            <span class="muted-hint">装备同套装 2 / 4 / 7 件，解锁可视与机制质变！</span>
+          </div>
+          <div id="live-ticker" class="live-ticker"></div>
+        </div>
+      </section>
+
+      <!-- Right / Bottom: Sakuga Feature Deck -->
+      <aside class="deck-column" id="deck-column">
+        <nav class="deck-tabs" role="tablist">
+          <button class="deck-tab is-active" data-tab="gear" type="button">⚔️ 装备套装</button>
+          <button class="deck-tab" data-tab="chests" type="button">📦 宝箱 <span class="tab-dot" id="dot-chests" hidden>0</span></button>
+          <button class="deck-tab" data-tab="spots" type="button">🗺️ 钓点</button>
+          <button class="deck-tab" data-tab="spirits" type="button">✨ 精灵 <span class="tab-dot" id="dot-eggs" hidden>0</span></button>
+          <button class="deck-tab" data-tab="talents" type="button">🌌 天赋 <span class="tab-dot" id="dot-tp" hidden>0</span></button>
+          <button class="deck-tab" data-tab="codex" type="button">📖 图鉴</button>
+        </nav>
+
+        <div class="deck-body" id="deck-body">
+          <!-- Dynamically rendered active panel -->
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Modal Layer (Chest Opening Explosion, Offline Voyage Report, Save/Settings, Gear Detail) -->
+  <div id="modal-backdrop" class="modal-backdrop" hidden>
+    <div id="modal-box" class="modal-box" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <!-- Sakuga VFX Core (shared page-wide anime effects canvas & manga SFX lettering!) -->
+  <script src="../core.js"></script>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

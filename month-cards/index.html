@@ -1,0 +1,144 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakuga Month Cards</title>
+<style>
+  :root { --page: #ffffff; --text: #1d1a4a; --mute: #8580b0; --line: #dcdaf0; --chip: #f4f3fc; }
+  html { overflow-x: clip; background: var(--page); }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--page); color: var(--text); font: 15px/1.45 -apple-system, "Helvetica Neue", "Segoe UI", sans-serif; overflow-x: clip; }
+  main { width: min(860px, 100vw - 32px); padding: 40px 0 64px; }
+  h1 { margin: 0; font: italic 800 26px/1.1 "Avenir Next", "Nunito", -apple-system, "Segoe UI", sans-serif; }
+  .sub { margin: 4px 0 0; color: var(--mute); }
+  .stage { display: grid; gap: 16px; min-height: 240px; padding: 36px 0 22px; }
+  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border: 1.5px solid var(--line); border-radius: 999px; background: none; color: inherit; font: 600 13px/1 inherit; cursor: pointer; }
+  .pill:hover { border-color: var(--text); background: var(--chip); }
+  .hint, .said { margin: 0 4px; color: var(--mute); } .said { min-height: 1.45em; margin-top: 8px; font-size: 13px; }
+  code { font-size: 13px; }
+  .embed body { place-items: start center; min-height: 0; } .embed h1, .embed .sub, .embed .hint { display: none; } .embed main { padding: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Month Cards</h1>
+  <p class="sub">Cel-shaded manga monthly telemetry cards with stacked composition meters, mini high-DPI rhythm sparklines, speech-bubble breakdowns, and peak impact bursts.</p>
+  <div class="stage">
+    <sakuga-month-cards id="el" unit="h" target="36" target-label="Cap 36h" peak-label="PEAK" share-label="Share"></sakuga-month-cards>
+    <div class="acts">
+      <button class="pill" type="button" id="replay">Replay wave</button>
+      <button class="pill" type="button" id="impact">Peak impact</button>
+      <button class="pill" type="button" id="scale">Scale: Proportional</button>
+      <button class="pill" type="button" id="compact">Toggle compact</button>
+    </div>
+  </div>
+  <p class="hint">Hover or click any monthly card to inspect its breakdown callout and trigger hit VFX; click the #1 PEAK card for the full back-layer burst and hollow ポン.</p>
+  <p class="said" aria-live="polite"></p>
+</main>
+<script src="month-cards.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+if (Q.get('embed') === '1') document.documentElement.classList.add('embed');
+const say = (t) => { document.querySelector('.said').textContent = t; };
+const el = document.getElementById('el');
+
+function makeSpark(vals, restIdx, peakIdx) {
+  return vals.map((value, i) => ({
+    value,
+    rest: restIdx.includes(i),
+    peak: i === peakIdx && value > 0,
+    tone: restIdx.includes(i) ? 'purple' : 'blue',
+  }));
+}
+
+el.items = [
+  {
+    month: '2026-06',
+    value: 16.5,
+    sub: '7 days',
+    meta: 'avg 2.36h/d',
+    segments: [
+      { label: 'Workday', value: 11.5, tone: 'blue' },
+      { label: 'Weekend', value: 5.0, tone: 'purple' },
+      { label: 'Holiday', value: 0, tone: 'orange' },
+    ],
+    spark: makeSpark([0, 1.5, 0, 2.0, 1.5, 0, 0, 2.5, 0, 1.5, 0, 3.0, 0, 0, 2.5, 0, 0, 2.0], [5, 6, 12, 13], 11),
+    details: [
+      { label: 'Peak day', value: '06-18 (3.00 h)', tone: 'acc' },
+      { label: 'Daily avg', value: '2.36 h' },
+    ],
+  },
+  {
+    month: '2026-07',
+    value: 26.0,
+    sub: '10 days',
+    meta: 'avg 2.60h/d',
+    delta: '+9.5h',
+    segments: [
+      { label: 'Workday', value: 18.0, tone: 'blue' },
+      { label: 'Weekend', value: 8.0, tone: 'purple' },
+      { label: 'Holiday', value: 0, tone: 'orange' },
+    ],
+    spark: makeSpark([1.5, 2.0, 0, 3.0, 2.5, 4.0, 0, 0, 2.0, 2.5, 0, 3.5, 4.0, 0, 0, 1.0, 0, 0], [5, 6, 12, 13], 5),
+    details: [
+      { label: 'Peak day', value: '07-12 (4.00 h)', tone: 'acc' },
+      { label: 'Daily avg', value: '2.60 h' },
+    ],
+  },
+  {
+    month: '2026-08',
+    value: 34.5,
+    sub: '12 days',
+    meta: 'avg 2.88h/d',
+    delta: '+8.5h',
+    segments: [
+      { label: 'Workday', value: 21.5, tone: 'blue' },
+      { label: 'Weekend', value: 9.0, tone: 'purple' },
+      { label: 'Holiday', value: 4.0, tone: 'orange' },
+    ],
+    spark: makeSpark([2.0, 2.5, 1.5, 3.5, 2.0, 5.5, 0, 2.5, 3.0, 0, 2.0, 4.0, 3.5, 0, 2.5, 0, 0, 0], [5, 6, 12, 13], 5),
+    details: [
+      { label: 'Peak day', value: '08-15 (5.50 h)', tone: 'acc' },
+      { label: 'Daily avg', value: '2.88 h' },
+    ],
+  },
+  {
+    month: '2026-09',
+    value: 21.0,
+    sub: '8 days',
+    meta: 'avg 2.63h/d',
+    delta: '-13.5h',
+    segments: [
+      { label: 'Workday', value: 14.0, tone: 'blue' },
+      { label: 'Weekend', value: 4.5, tone: 'purple' },
+      { label: 'Holiday', value: 2.5, tone: 'orange' },
+    ],
+    spark: makeSpark([0, 2.5, 1.5, 0, 3.0, 0, 4.5, 2.0, 0, 2.5, 0, 0, 2.5, 0, 2.5, 0, 0, 0], [5, 6, 12, 13], 6),
+    details: [
+      { label: 'Peak day', value: '09-14 (4.50 h)', tone: 'acc' },
+      { label: 'Daily avg', value: '2.63 h' },
+    ],
+  },
+];
+
+el.addEventListener('select', (e) => {
+  const { index, item, share, pinned } = e.detail;
+  say(pinned && item ? `pinned ${item.month}: ${item.value}h (${share}%)` : 'unpinned');
+});
+
+document.getElementById('replay').addEventListener('click', () => { el.replay(); say('replayed entrance wave'); });
+document.getElementById('impact').addEventListener('click', () => { el.impact(); say('impact() on #1 peak'); });
+const scaleBtn = document.getElementById('scale');
+scaleBtn.addEventListener('click', () => {
+  el.scale = el.scale === 'max' ? 'share' : 'max';
+  scaleBtn.textContent = el.scale === 'max' ? 'Scale: Proportional' : 'Scale: 100% Share';
+  say(`scale: ${el.scale}`);
+});
+document.getElementById('compact').addEventListener('click', () => {
+  el.compact = !el.compact;
+  say(el.compact ? 'compact: on' : 'compact: off');
+});
+</script>
+</body>
+</html>

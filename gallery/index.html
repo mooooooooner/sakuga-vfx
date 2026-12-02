@@ -30,6 +30,7 @@
   .said { min-height: 1.45em; margin: 0; padding: 0 16px; color: var(--mute); font-size: 13px; text-align: center; }
   .acts { display: flex; flex-wrap: wrap; gap: 6px; padding: 12px 16px 14px; border-top: 1.5px solid var(--line); margin-top: 10px; }
   .acts .pill { height: 30px; font-size: 12.5px; }
+  .acts [aria-pressed="true"] { background: var(--chip); border-color: var(--text); }
   .note { margin: 40px 0 0; color: var(--mute); font-size: 13px; }
   .note code { padding: 1px 5px; border-radius: 5px; background: var(--chip); font-size: 12.5px; }
   .toastwrap { position: relative; display: grid; justify-items: center; gap: 22px; }
@@ -93,6 +94,7 @@
 <script src="../radar/radar.js"></script>
 <script src="../pet/pet.js"></script>
 <script src="../command/command.js"></script>
+<script src="../month-cards/month-cards.js"></script>
 <script>
 // The gallery: every control live on one page, with its install line and a prompt that hands a coding agent the real file.
 const REPO = 'finktheartist/sakuga-vfx';
@@ -139,7 +141,19 @@ const ITEMS = [
   { id: 'donut-chart', name: 'Donut Chart', tag: 'sakuga-donut-chart', how: 'Click a slice or legend pill to explode it, or morph into Pie mode.', html: '<div style="display:grid;justify-items:center;gap:12px;width:100%"><sakuga-donut-chart size="sm" label="Studio Time" unit="h"></sakuga-donut-chart><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="donut-mode">Toggle Pie</button><button class="pill" type="button" data-demo="donut-replay">Replay</button></div></div>' },
   { id: 'radar', name: 'Radar', tag: 'sakuga-radar', how: 'Drag vertices radially, compare a rival series, or hit Power Up!', html: '<div style="display:grid;justify-items:center;gap:12px;width:100%"><sakuga-radar size="sm" show-ranks interactive label="Animator Power"></sakuga-radar><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="radar-rival">Compare Rival</button><button class="pill" type="button" data-demo="radar-power">Power Up!</button></div></div>' },
   { id: 'line-chart', name: 'Line Chart', tag: 'sakuga-line-chart', how: 'Scrub the crosshair, click to pin a peak, or toggle Smooth / Dual Compare.', html: '<div style="display:grid;gap:12px;width:100%"><sakuga-line-chart area label="Weekly Output" unit=" cuts" style="width:100%"></sakuga-line-chart><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="line-smooth">Toggle Smooth</button><button class="pill" type="button" data-demo="line-dual">Dual Compare</button><button class="pill" type="button" data-demo="line-replay">Replay</button></div></div>', wide: true },
-  { id: 'pet', name: 'Desktop Pet', tag: 'sakuga-pet', how: 'Click Koma to pat (5× for Fever!), drag & toss, switch to Mecha, or float on screen.', html: '<div style="display:grid;justify-items:center;gap:12px;width:100%"><sakuga-pet name="Koma" character="neko" style="--sk-pet-width:min(320px,100%)"></sakuga-pet><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="pet-char">Switch Mecha</button><button class="pill" type="button" data-demo="pet-fever">Celebrate!</button></div></div>', wide: true },
+  { id: 'month-cards', name: 'Month Cards', tag: 'sakuga-month-cards', how: 'Hover or click a monthly card for its breakdown callout, or hit the #1 PEAK card for an impact burst.', html: '<div style="display:grid;gap:12px;width:100%"><sakuga-month-cards unit="h" target="36" target-label="Cap 36h" style="width:100%"></sakuga-month-cards><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="mc-scale">Toggle 100% Share</button><button class="pill" type="button" data-demo="mc-impact">Peak Impact</button><button class="pill" type="button" data-demo="mc-replay">Replay</button></div></div>', wide: true },
+  { id: 'pet', name: 'Desktop Pet', tag: 'sakuga-pet', how: 'Replay an idle scene, or float Koma and press Call Koma to hop onto the button.', wide: true, html: `
+    <div style="display:grid;justify-items:center;gap:12px;width:100%">
+      <sakuga-pet name="Koma" character="neko" style="--sk-pet-width:min(320px,100%)"></sakuga-pet>
+      <div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px">
+        <button class="pill" type="button" data-demo="pet-char">Switch Mecha</button>
+        <button class="pill" type="button" data-demo="pet-fever">Celebrate!</button>
+        <button class="pill" type="button" data-activity="cook">Cook</button>
+        <button class="pill" type="button" data-activity="tv">Watch TV</button>
+        <button class="pill" type="button" data-activity="kibble">Eat Kibble</button>
+        <button class="pill" type="button" data-demo="pet-call" pet-surface>Call Koma</button>
+      </div>
+    </div>` },
 ];
 
 // What each prompt says about wiring its component in. The rest of the prompt is the same for all of them.
@@ -231,9 +245,11 @@ const WIRE = {
   radar: ['Place <sakuga-radar show-ranks interactive label="Animator Power"></sakuga-radar> and assign el.items or el.axes + el.series.',
     'Call el.powerUp() or el.replay(); listen for select, input, change, and sakuga:srank.'],
   pet: ['Use <sakuga-pet name="Koma" character="neko"></sakuga-pet> (character="mecha" for the mecha variant; add floating for fixed desktop overlay mode).',
-    'Call el.pat(), el.jump(), el.dash(), el.sleep(), el.celebrate(), el.say("..."), or el.toggleFloat(); listen for sakuga:pat, sakuga:mood, sakuga:toss, and sakuga:float.'],
+    'Call el.playActivity("cook" | "tv" | "kibble") to replay an idle scene. Set pet-surface on climbable components or panels, then call el.reactTo(target, { text, mood }) from a button or component event. In floating mode call el.playEncounter("mouse") to start a chase and listen for sakuga:mouse-catch.'],
   command: ['Place <sakuga-command shortcut="k"> with <optgroup>/<option> children (data-icon, data-shortcut, data-desc, data-danger) or assign el.items.',
     'Call el.show(), el.close(), or press ⌘K / Ctrl+K; listen for select, open, close, and sakuga:search.'],
+  'month-cards': ['Place <sakuga-month-cards unit="h" target="36"></sakuga-month-cards> and assign el.items = [{ month, value, sub, delta?, segments?, spark?, details? }].',
+    'Supports scale="max" | "share", compact, el.replay(), el.select(i), el.clearSelection(), and el.impact(); listen for select, change, and hover.'],
 };
 const SKILL = { url: new URL('../skills/sakuga-vfx/SKILL.md', location.href).href, install: `npx skills add ${REPO}` };
 const fileUrl = (id) => new URL(`../${id}/${id}.js`, location.href).href;
@@ -253,13 +269,22 @@ const prompt = (it) => [
 const grid = document.getElementById('grid');
 for (const it of ITEMS) {
   const card = document.createElement('section'); card.className = 'card' + (it.wide ? ' wide' : '');
+  const petToggle = it.id === 'pet' ? '' : '<button class="pill" type="button" data-pet-surface aria-pressed="false">Pet surface</button>';
   card.innerHTML = `<h2>${it.name}<span>&lt;${it.tag}&gt;</span></h2><p class="how">${it.how}</p><div class="stage">${it.html}</div><p class="said" aria-live="polite"></p>
-    <div class="acts"><a class="pill" href="../${it.id}/">Docs and demo</a><button class="pill" type="button" data-copy="cmd">Copy install</button><button class="pill" type="button" data-copy="prompt">Copy a prompt for your agent</button></div>`;
+    <div class="acts"><a class="pill" href="../${it.id}/">Docs and demo</a><button class="pill" type="button" data-copy="cmd">Copy install</button><button class="pill" type="button" data-copy="prompt">Copy a prompt for your agent</button>${petToggle}</div>`;
   const said = card.querySelector('.said');
   card.querySelector('[data-copy=cmd]').addEventListener('click', (e) => copy(`npx shadcn add ${REPO}/${it.id}`, e.currentTarget, said));
   card.querySelector('[data-copy=prompt]').addEventListener('click', (e) => copy(prompt(it), e.currentTarget, said));
   grid.append(card);
   const el = card.querySelector(it.tag), say = (t) => { said.textContent = t; };   // the one line under each control that says what happened
+  const petSurfaceButton = card.querySelector('[data-pet-surface]');
+  if (petSurfaceButton) {
+    petSurfaceButton.setAttribute('aria-label', `Pet surface for ${it.name}`);
+    petSurfaceButton.addEventListener('click', () => {
+      el.petSurface = !el.petSurface;
+      petSurfaceButton.setAttribute('aria-pressed', String(el.petSurface));
+    });
+  }
   if (it.tag === 'sakuga-button' && el.dataset.demo === 'primary') el.addEventListener('click', () => { say('Clicked'); setTimeout(() => el.done(), 760); });
   else if (it.tag === 'sakuga-button') el.addEventListener('click', () => say('Clicked'));
   else if (it.tag === 'sakuga-toast') card.querySelector('[data-demo=save]').addEventListener('click', () => el.show('Saved successfully!'));
@@ -452,6 +477,38 @@ for (const it of ITEMS) {
     card.querySelector('[data-demo=line-replay]').addEventListener('click', () => { el.replay(); say('replayed draw'); });
     el.addEventListener('select', (e) => say(e.detail.index >= 0 ? `pinned ${e.detail.label}: ${e.detail.value} cuts` : 'unpinned'));
   }
+  else if (it.tag === 'sakuga-month-cards') {
+    const mk = (vals, rest, pk) => vals.map((value, i) => ({ value, rest: rest.includes(i), peak: i === pk && value > 0, tone: rest.includes(i) ? 'purple' : 'blue' }));
+    el.items = [
+      {
+        month: '2026-07', value: 21.5, sub: '8 days', meta: 'avg 2.69h/d',
+        segments: [{ label: 'Workday', value: 15.5, tone: 'blue' }, { label: 'Weekend', value: 6.0, tone: 'purple' }],
+        spark: mk([1.5, 2.0, 0, 2.5, 2.0, 3.5, 0, 0, 2.5, 1.5, 0, 3.0, 3.0, 0], [5, 6, 12, 13], 5),
+        details: [{ label: 'Peak day', value: '07-12 (3.50 h)', tone: 'acc' }],
+      },
+      {
+        month: '2026-08', value: 34.5, sub: '12 days', meta: 'avg 2.88h/d', delta: '+13.0h',
+        segments: [{ label: 'Workday', value: 21.5, tone: 'blue' }, { label: 'Weekend', value: 9.0, tone: 'purple' }, { label: 'Holiday', value: 4.0, tone: 'orange' }],
+        spark: mk([2.0, 2.5, 1.5, 3.5, 2.0, 5.5, 0, 2.5, 3.0, 0, 2.0, 4.0, 3.5, 2.5], [5, 6, 12, 13], 5),
+        details: [{ label: 'Peak day', value: '08-15 (5.50 h)', tone: 'acc' }],
+      },
+      {
+        month: '2026-09', value: 18.0, sub: '7 days', meta: 'avg 2.57h/d', delta: '-16.5h',
+        segments: [{ label: 'Workday', value: 12.0, tone: 'blue' }, { label: 'Weekend', value: 4.0, tone: 'purple' }, { label: 'Holiday', value: 2.0, tone: 'orange' }],
+        spark: mk([0, 2.5, 1.5, 0, 3.0, 0, 4.0, 2.0, 0, 2.5, 0, 0, 2.5, 0], [5, 6, 12, 13], 6),
+        details: [{ label: 'Peak day', value: '09-14 (4.00 h)', tone: 'acc' }],
+      },
+    ];
+    const scaleBtn = card.querySelector('[data-demo=mc-scale]');
+    scaleBtn.addEventListener('click', () => {
+      el.scale = el.scale === 'max' ? 'share' : 'max';
+      scaleBtn.textContent = el.scale === 'max' ? 'Toggle 100% Share' : 'Toggle Proportional';
+      say(`scale: ${el.scale}`);
+    });
+    card.querySelector('[data-demo=mc-impact]').addEventListener('click', () => { el.impact(); say('impact() on peak'); });
+    card.querySelector('[data-demo=mc-replay]').addEventListener('click', () => { el.replay(); say('replayed wave'); });
+    el.addEventListener('select', (e) => say(e.detail.pinned && e.detail.item ? `pinned ${e.detail.item.month}: ${e.detail.item.value}h (${e.detail.share}%)` : 'unpinned'));
+  }
   else if (it.tag === 'sakuga-pet') {
     const charBtn = card.querySelector('[data-demo=pet-char]');
     charBtn.addEventListener('click', () => {
@@ -461,8 +518,24 @@ for (const it of ITEMS) {
       say(`character: ${next}`);
     });
     card.querySelector('[data-demo=pet-fever]').addEventListener('click', () => { el.celebrate(); say('FEVER!!'); });
+    for (const button of card.querySelectorAll('[data-activity]')) {
+      button.addEventListener('click', () => {
+        if (!el.playActivity(button.dataset.activity)) say('Wait for Koma to land, then try again.');
+      });
+    }
+    const call = card.querySelector('[data-demo=pet-call]');
+    call.addEventListener('click', () => el.reactTo(call, {
+      text: el.character === 'mecha' ? 'CHECKPOINT REACHED ★' : 'You called? ♪',
+      mood: 'focused',
+    }));
+    el.addEventListener('sakuga:reaction', (e) => say(e.detail.text));
     el.addEventListener('sakuga:pat', (e) => say(`pat! combo ×${e.detail.combo}`));
     el.addEventListener('sakuga:float', (e) => say(e.detail.floating ? 'floating on screen!' : 'docked in stage'));
+    el.addEventListener('sakuga:mouse-catch', () => say('Mouse caught!'));
+    el.addEventListener('sakuga:star-collect', () => say('Star found!'));
+    el.addEventListener('sakuga:yarn-play', () => say('Koma chased a yarn ball.'));
+    el.addEventListener('sakuga:butterfly-follow', () => say('Koma followed a butterfly.'));
+    el.addEventListener('sakuga:box-open', () => say('Koma opened a surprise box.'));
   }
   else if (it.tag !== 'sakuga-spinner') el.addEventListener('change', () => say(`change: ${it.tag === 'sakuga-toggle' || it.tag === 'sakuga-checkbox' ? (el.checked ? 'on' : 'off') : el.value}`));
 }

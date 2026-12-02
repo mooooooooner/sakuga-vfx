@@ -542,6 +542,16 @@
       "categories": ["command", "palette", "search", "modal", "navigation", "anime", "animation"],
       "files": [{ "path": "command/command.js", "type": "registry:file", "target": "~/public/sakuga-vfx/command.js" }],
       "docs": "Load /sakuga-vfx/command.js with a script tag, then use <sakuga-command shortcut=\"k\">...</sakuga-command> with <optgroup>/<option> children or el.items. Call el.show() / el.close(); listen for select and sakuga:search."
+    },
+    {
+      "name": "month-cards",
+      "type": "registry:file",
+      "title": "Sakuga Month Cards",
+      "description": "Cel-shaded manga monthly telemetry card deck with 4-level intensity stamps, halftone peak screentone, mini high-DPI daily rhythm sparkline canvases, stacked composition meters, speech-bubble breakdowns, and peak back-layer impact bursts. One file, no dependencies, defines <sakuga-month-cards>.",
+      "author": "Justin Finkelman <https://github.com/finktheartist>",
+      "categories": ["cards", "month", "chart", "data", "statistics", "anime", "animation"],
+      "files": [{ "path": "month-cards/month-cards.js", "type": "registry:file", "target": "~/public/sakuga-vfx/month-cards.js" }],
+      "docs": "Load /sakuga-vfx/month-cards.js with a script tag, use <sakuga-month-cards unit=\"h\" target=\"36\"></sakuga-month-cards>, and assign el.items. Call el.replay(), el.select(i), or el.impact(); listen for select, change, and hover."
     }
   ]
 }

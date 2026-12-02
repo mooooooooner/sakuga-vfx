@@ -10,7 +10,7 @@ export const NAMES = [
   'button', 'toggle', 'slider', 'checkbox', 'radio', 'input', 'tabs', 'progress', 'rating', 'toast', 'tooltip',
   'badge', 'card', 'chart', 'collapse', 'dialog', 'heatmap', 'number', 'picker', 'segmented', 'spinner', 'stat', 'stepper', 'table', 'textarea',
   'select', 'drawer', 'menu', 'upload', 'tags', 'otp', 'pagination', 'gauge',
-  'sidebar', 'daterange', 'calendar', 'hold-button', 'donut-chart', 'line-chart', 'radar', 'pet', 'command',
+  'sidebar', 'daterange', 'calendar', 'hold-button', 'donut-chart', 'line-chart', 'radar', 'pet', 'command', 'month-cards',
 ];
 const check = process.argv.includes('--check');
 const core = readFileSync(join(root, 'core.js'), 'utf8').trim();
@@ -18,7 +18,10 @@ const sheet = 'data:image/webp;base64,' + readFileSync(join(root, 'toggle/frames
 const between = (src, name, body, file) => {
   const re = new RegExp(`(// >>> ${name}[^\\n]*\\n)[\\s\\S]*?(// <<< ${name})`);
   if (!re.test(src)) throw new Error(`${file}: no ${name} markers`);
-  return src.replace(re, (_, a, b) => a + body + '\n' + b);
+  return src.replace(re, (_, start, end) => {
+    const newline = start.endsWith('\r\n') ? '\r\n' : '\n';
+    return start + body.replace(/\r?\n/g, newline) + newline + end;
+  });
 };
 let stale = 0;
 for (const n of NAMES) {

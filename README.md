@@ -50,6 +50,7 @@ Every effect is drawn in code on one canvas over the page. The lettering was pai
 | [Radar](radar/) | `<sakuga-radar>` | Cel-shaded anime power hexagon / stat radar chart with halftone fills, dual-series comparison, S-rank vertex glints, radial stat drag, and `powerUp()` detonation (`ドン!`). |
 | [Pet](pet/) | `<sakuga-pet>` | Interactive cel-shaded anime desktop mascot (`Koma-Neko` & `Koma-Mecha`) with eye tracking, spring scarf/tail, drag & throw bounce physics, speech bubbles, Combo Fever, and Floating Desktop Mode. |
 | [Command](command/) | `<sakuga-command>` | Iconic `⌘K` / `Ctrl+K` anime spotlight command palette modal with caret dust fuzzy search, spring-sliding highlight capsule, shortcut chips, and danger slash execution. |
+| [Month Cards](month-cards/) | `<sakuga-month-cards>` | Cel-shaded manga monthly telemetry card deck with 4-level intensity stamps, halftone peak screentone, mini high-DPI rhythm sparkline canvases, stacked composition meters, speech-bubble breakdowns, and peak impact bursts. |
 
 ## The look
 

@@ -32,7 +32,7 @@ const type = async (text) => { for (const ch of text) { await send('Input.dispat
 let fails = 0;
 const check = (name, ok, got) => { if (!ok) fails++; console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${got !== undefined ? `  ->  ${got}` : ''}`); };
 
-check('all 42 elements are defined', (await ev(`['button','toggle','slider','checkbox','radio','input','tabs','progress','rating','toast','tooltip','badge','card','chart','collapse','dialog','heatmap','number','picker','segmented','spinner','stat','stepper','table','textarea','select','drawer','menu','upload','tags','otp','pagination','gauge','sidebar','daterange','calendar','hold-button','donut-chart','line-chart','radar','pet','command'].every((n) => customElements.get('sakuga-' + n))`)));
+check('all 43 elements are defined', (await ev(`['button','toggle','slider','checkbox','radio','input','tabs','progress','rating','toast','tooltip','badge','card','chart','collapse','dialog','heatmap','number','picker','segmented','spinner','stat','stepper','table','textarea','select','drawer','menu','upload','tags','otp','pagination','gauge','sidebar','daterange','calendar','hold-button','donut-chart','line-chart','radar','pet','command','month-cards'].every((n) => customElements.get('sakuga-' + n))`)));
 check('one shared core', (await ev('window.SakugaFX.version')) === 1);
 { await tap('sakuga-button[data-demo=primary] >>> .btn'); await sleep(1200); check('button: tap fires click and done() lands the check', +(await ev(`${find('sakuga-button[data-demo=primary] >>> .btn')}.style.getPropertyValue('--ok')`)) > 0.5); }
 { await tap('sakuga-toggle >>> .tog'); await sleep(500); check('toggle: tap turns it on', await ev(`document.querySelector('sakuga-toggle').checked`));
@@ -85,6 +85,10 @@ check('one shared core', (await ev('window.SakugaFX.version')) === 1);
   await tap('[data-demo=radar-power]'); await sleep(450); }
 { await ev(`${find('sakuga-line-chart >>> .stage')}.focus()`); await key('ArrowRight', 39); await key('Enter', 13); await sleep(400);
   check('line-chart: keyboard scrub and pin selects point', (await ev(`document.querySelector('sakuga-line-chart').selected`)) >= 0); }
+{ await tap('sakuga-month-cards >>> .card[data-idx="1"]'); await sleep(450);
+  check('month-cards: tap pins peak card 1', (await ev(`document.querySelector('sakuga-month-cards').selected`)) === 1);
+  await key('Escape', 27); await sleep(250);
+  check('month-cards: Escape clears pin', (await ev(`document.querySelector('sakuga-month-cards').selected`)) === -1); }
 { await tap('sakuga-pet >>> .pet-hit'); await sleep(400); check('pet: tap pats Koma to happy mood', (await ev(`document.querySelector('sakuga-pet').mood`)) === 'happy');
   await tap('[data-demo=pet-char]'); await sleep(350); check('pet: switches to mecha character', (await ev(`document.querySelector('sakuga-pet').character`)) === 'mecha'); }
 { await ev(`(() => { const f = document.createElement('form'); f.id = 'tf'; f.innerHTML = '<sakuga-checkbox name="c" checked></sakuga-checkbox><sakuga-slider name="s" value="42"></sakuga-slider><sakuga-rating name="r" value="3"></sakuga-rating><sakuga-toggle name="t" checked></sakuga-toggle><sakuga-select name="sel" value="ink"><option value="cel">Cel</option><option value="ink">Ink</option></sakuga-select><sakuga-tags name="tg" value="a,b"></sakuga-tags><sakuga-otp name="pin" length="4" value="1234"></sakuga-otp><sakuga-daterange name="dr" start="2026-04-01" end="2026-04-07"></sakuga-daterange><sakuga-calendar name="cal" value="2026-04-15"></sakuga-calendar>'; document.body.append(f); })()`); await sleep(350);

@@ -12,8 +12,18 @@
   h1 { margin: 0; font: italic 800 26px/1.1 "Avenir Next", "Nunito", -apple-system, "Segoe UI", sans-serif; }
   .sub { margin: 4px 0 0; color: var(--mute); }
   .stage { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 24px; min-height: 310px; padding: 72px 0 24px; }
-  .controls { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
-  .preset { padding: 7px 12px; border: 2.5px solid #1d1a4a; border-radius: 12px; background: #fff; color: #1d1a4a; font: 700 13px/1.2 inherit; cursor: pointer; box-shadow: 3px 4px 0 #b8b3ff; transition: transform 0.08s ease; }
+  .controls { display: flex; align-items: flex-start; justify-content: center; gap: 20px; width: 100%; }
+  .platform { width: min(245px, 50%); min-width: 0; }
+  .platform + .platform { margin-top: 46px; }
+  .platform-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .surface-setting { display: flex; justify-content: center; align-items: center; gap: 5px; margin-top: 8px; font-size: 13px; }
+  .surface-setting input { accent-color: #5a4fd8; margin: 0; }
+  .encounters { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px; }
+  .encounters select { font: inherit; color: inherit; max-width: 100%; }
+  :root:not(.embed) main:has(sakuga-pet[floating]) { align-self: start; }
+  .stage:has(sakuga-pet[floating]) .controls { margin-top: 94px; }
+  .stage:has(sakuga-pet[floating]) .encounters { order: 1; }
+  .preset { padding: 7px 12px; border: 2.5px solid #1d1a4a; border-radius: 12px; background: #fff; color: #1d1a4a; font: inherit; font-size: 13px; font-weight: 700; line-height: 1.2; cursor: pointer; box-shadow: 3px 4px 0 #b8b3ff; transition: transform 0.08s ease; }
   .preset:hover { transform: translateY(-1px); }
   .preset:active { transform: translate(2px, 2px); box-shadow: 1px 2px 0 #b8b3ff; }
   .preset.hot { background: #ff5fa8; color: #fff; box-shadow: 3px 4px 0 #1d1a4a; }
@@ -23,27 +33,61 @@
   .said { min-height: 1.45em; margin-top: 8px; font-size: 13px; }
   code { font-size: 13px; }
   .embed body { place-items: start center; min-height: 0; }
-  .embed h1, .embed .sub, .embed .hint, .embed .controls { display: none; }
+  .embed h1, .embed .sub, .embed .hint, .embed .controls, .embed .encounters { display: none; }
   .embed main { padding: 0; }
   .embed .stage { padding: 56px 0 12px; min-height: 0; gap: 14px; }
+  @media (prefers-reduced-motion: reduce) { .preset { transition: none; } }
 </style>
 </head>
 <body>
 <main>
   <h1>Pet</h1>
-  <p class="sub">Interactive cel-shaded anime desktop mascot with 2D bounce physics, cursor tracking, and floating screen mode.</p>
+  <p class="sub">Catch Koma’s idle scenes or float across the desk to visit the studio cards.</p>
   <div class="stage">
     <sakuga-pet id="el" name="Koma" character="neko"></sakuga-pet>
+    <form class="encounters">
+      <label for="encounter">Replay a scene</label>
+      <select id="encounter">
+        <optgroup label="Idle scenes">
+          <option value="cook">Cook tuna soup</option>
+          <option value="tv">Watch TV</option>
+          <option value="kibble">Eat kibble</option>
+          <option value="coffee">Sip coffee</option>
+          <option value="laptop">Code on laptop</option>
+        </optgroup>
+        <optgroup label="Floating encounters" id="floating-encounters" hidden disabled>
+          <option value="mouse">Mouse chase</option>
+          <option value="star">Fallen star</option>
+          <option value="yarn">Rolling yarn</option>
+          <option value="butterfly">Butterfly</option>
+          <option value="box">Surprise box</option>
+        </optgroup>
+      </select>
+      <button class="preset" type="submit">Play</button>
+    </form>
     <div class="controls">
-      <button id="btn-fever" class="preset hot" type="button">Celebrate!</button>
-      <button id="btn-say" class="preset" type="button">Say Quip</button>
-      <button id="btn-char" class="preset pri" type="button">Switch: Mecha</button>
-      <button id="btn-reset" class="preset" type="button">Reset</button>
+      <sakuga-card id="render-deck" class="platform" variant="flat" padding="sm" pet-surface>
+        <div class="platform-actions">
+          <button id="btn-fever" class="preset hot" type="button">Celebrate!</button>
+          <button id="btn-say" class="preset" type="button">Say Quip</button>
+          <button id="btn-render" class="preset pri" type="button">Render Cut</button>
+        </div>
+        <label class="surface-setting"><input type="checkbox" checked> Pet surface</label>
+      </sakuga-card>
+      <sakuga-card id="preview-deck" class="platform" variant="flat" padding="sm" pet-surface>
+        <div class="platform-actions">
+          <button id="btn-char" class="preset pri" type="button">Switch: Mecha</button>
+          <button id="btn-reset" class="preset" type="button">Reset</button>
+          <button id="btn-preview" class="preset hot" type="button">Shocked!</button>
+        </div>
+        <label class="surface-setting"><input type="checkbox" checked> Pet surface</label>
+      </sakuga-card>
     </div>
   </div>
-  <p class="hint">Click Koma to pat (5x for Fever!), drag and throw across the stage, focus and press arrows/J/S/F, or switch to Floating Desktop Mode.</p>
+  <p class="hint">Float Koma, then click Render Cut or Preview Cut to call the pet onto that card. Click Koma to pat (5× for Fever!) or drag to toss.</p>
   <p class="said" aria-live="polite"></p>
 </main>
+<script src="../card/card.js"></script>
 <script src="pet.js"></script>
 <script>
 const Q = new URLSearchParams(location.search);
@@ -51,6 +95,24 @@ if (Q.get('embed') === '1') document.documentElement.classList.add('embed');
 const say = (t) => { document.querySelector('.said').textContent = t; };
 const el = document.getElementById('el');
 const btnChar = document.getElementById('btn-char');
+const sceneSelect = document.getElementById('encounter');
+const floatingEncounters = document.getElementById('floating-encounters');
+const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+const activityLabels = {
+  cook: 'cooked tuna soup',
+  tv: 'watched TV',
+  kibble: 'finished a bowl of kibble',
+  coffee: 'sipped hot coffee',
+  laptop: 'typed furiously on a laptop',
+};
+
+function syncEncounters() {
+  const enabled = el.floating && !reducedMotion.matches;
+  floatingEncounters.hidden = floatingEncounters.disabled = !enabled;
+  if (!enabled && !Object.hasOwn(activityLabels, sceneSelect.value)) sceneSelect.value = 'cook';
+}
+reducedMotion.addEventListener('change', syncEncounters);
+syncEncounters();
 
 const CUSTOM_LINES = ['Ready to animate! ★', 'Two tones and a line!', 'Squash & stretch!!', 'Sakuga power 100%!'];
 let lineIdx = 0;
@@ -70,13 +132,49 @@ btnChar.addEventListener('click', () => {
   say(`character="${next}"`);
 });
 document.getElementById('btn-reset').addEventListener('click', () => { el.reset(); say('reset()'); });
+document.getElementById('btn-render').addEventListener('click', () => {
+  el.reactTo(document.getElementById('render-deck'), {
+    text: el.character === 'mecha' ? 'RENDER PASS COMPLETE ★' : 'Render’s in the can! ★',
+    mood: 'starry',
+    action: 'cheer',
+  });
+});
+document.getElementById('btn-preview').addEventListener('click', () => {
+  el.reactTo(document.getElementById('preview-deck'), {
+    text: el.character === 'mecha' ? 'BUDGET CRITICALLY LOW!!' : 'Wait—THAT many frames for that budget?!',
+    mood: 'shocked',
+    action: 'shiver',
+    effect: 'shock',
+    duration: 3200,
+  });
+});
+document.querySelector('.encounters').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const kind = sceneSelect.value;
+  if (Object.hasOwn(activityLabels, kind)) {
+    if (!el.playActivity(kind)) say('Wait for Koma to land, then try again.');
+  } else {
+    el.playEncounter(kind);
+  }
+});
+for (const input of document.querySelectorAll('.surface-setting input')) {
+  input.addEventListener('change', () => {
+    input.closest('sakuga-card').petSurface = input.checked;
+  });
+}
 
 el.addEventListener('sakuga:pat', (e) => say(`sakuga:pat (combo: ${e.detail.combo})`));
-el.addEventListener('sakuga:mood', (e) => say(`sakuga:mood -> ${e.detail.mood}`));
 el.addEventListener('sakuga:toss', (e) => say(`sakuga:toss (speed: ${e.detail.speed} px/s)`));
 el.addEventListener('sakuga:float', (e) => {
+  syncEncounters();
   say(`sakuga:float -> ${e.detail.floating ? 'floating on viewport' : 'docked in stage'}`);
 });
+el.addEventListener('sakuga:mouse-catch', () => say('Mouse caught!'));
+el.addEventListener('sakuga:star-collect', () => say('Star found!'));
+el.addEventListener('sakuga:yarn-play', () => say('Koma chased a yarn ball.'));
+el.addEventListener('sakuga:butterfly-follow', () => say('Koma followed a butterfly.'));
+el.addEventListener('sakuga:box-open', () => say('Koma opened a surprise box.'));
+el.addEventListener('sakuga:activity-end', (e) => say(`${el.name} ${activityLabels[e.detail.kind]}.`));
 </script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 // Sakuga Pet: an interactive cel-shaded anime desktop mascot ("Koma-Neko" & "Koma-Mecha")
 // drawn on a high-DPI canvas stepped on SakugaFX's shared clock.
 // Supports Stage Mode (manga playground frame with compact action pills) and Floating Desktop Mode
-// (roams across the viewport bottom, pick-up/drag/throw with real 2D bounce physics), cursor eye tracking,
+// (roams across the viewport, climbs marked surfaces, chases mice, and supports drag/throw), cursor eye tracking,
 // spring-chain scarf & wagging tail, manga speech bubbles, autonomous idle behaviors, and anime VFX beats.
 //
 // Usage:
@@ -13,14 +13,122 @@
 function component(fx) {
   const {
     TAU, clamp, lerp, rnd, Spring, later, esc,
-    burst, shards, puff, lines, ticks, wob, kira, sfx, hollow, dotted,
+    burst, shards, puff, lines, ticks, wob, kira, sfx, hollow, dotted, splash,
   } = fx;
 
   const AMBER = '#ff9b54';
   const GREEN = '#38c98a';
   const DEEP_PINK = '#d93d84';
-  const MOODS = new Set(['idle', 'happy', 'surprised', 'sleep', 'dash']);
+  const SKY = '#4bb3ff';
+  const RED = '#ff4365';
+  const MOODS = new Set([
+    'idle', 'happy', 'surprised', 'sleep', 'dash', 'focused', 'content',
+    'shocked', 'cry', 'starry', 'smug', 'angry', 'dizzy', 'love',
+  ]);
+  const ACTIONS = new Set(['hop', 'shiver', 'nod', 'slump', 'cheer', 'poke', 'spin']);
+  const DEFAULT_EFFECT = {
+    happy: 'sparkle',
+    surprised: 'impact',
+    focused: 'ticks',
+    content: 'sparkle',
+    shocked: 'shock',
+    cry: 'tears',
+    starry: 'celebrate',
+    smug: 'sparkle',
+    angry: 'anger',
+    dizzy: 'sweat',
+    love: 'hearts',
+  };
   const CHARS = new Set(['neko', 'mecha']);
+  const SURFACE = '[pet-surface], [data-sakuga-pet-surface]';
+  const SURFACE_HEADROOM = 74;
+  const STEP_SPEED = { walk: 250, jump: 640, climb: 260, dash: 720, pounce: 480 };
+  const ENCOUNTERS = ['mouse', 'star', 'yarn', 'butterfly', 'box'];
+  const ACTIVITIES = {
+    cook: {
+      duration: 5.8,
+      beats: [
+        { at: 0, mood: 'focused', line: 'cook' },
+        { at: 2.35, mood: 'surprised', effect: 'steam' },
+        { at: 3.85, mood: 'happy', line: 'cooked', effect: 'sparkle' },
+      ],
+    },
+    tv: {
+      duration: 6.15,
+      beats: [
+        { at: 0, mood: 'focused', line: 'tv' },
+        { at: 2.55, mood: 'surprised', line: 'tvTwist', effect: 'ticks' },
+        { at: 4.1, mood: 'content', effect: 'sparkle' },
+      ],
+    },
+    kibble: {
+      duration: 4.9,
+      beats: [
+        { at: 0, mood: 'focused', line: 'kibble' },
+        { at: 0.85, mood: 'content', effect: 'crunch' },
+        { at: 1.55, effect: 'crunch' },
+        { at: 2.25, effect: 'crunch' },
+        { at: 3.2, mood: 'happy', line: 'fed', effect: 'sparkle' },
+      ],
+    },
+    coffee: {
+      duration: 5.3,
+      beats: [
+        { at: 0, mood: 'focused', line: 'coffee' },
+        { at: 1.55, mood: 'content', effect: 'steam' },
+        { at: 3.15, mood: 'starry', line: 'caffeinated', effect: 'sparkle' },
+      ],
+    },
+    laptop: {
+      duration: 5.8,
+      beats: [
+        { at: 0, mood: 'focused', line: 'laptop' },
+        { at: 1.2, effect: 'ticks' },
+        { at: 2.45, mood: 'shocked', line: 'laptopBug', effect: 'ticks' },
+        { at: 3.95, mood: 'happy', line: 'laptopDone', effect: 'sparkle' },
+      ],
+    },
+  };
+  const ACTIVITY_KINDS = Object.keys(ACTIVITIES);
+
+  function surfaceTransfer(from, to, x, highJump = false) {
+    if (!to.element) {
+      const edge = clamp(x < (from.left + from.right) / 2 ? from.left - 42 : from.right + 42, to.left, to.right);
+      return [{ kind: 'walk', x: clamp(edge, from.left, from.right), y: from.y },
+        { kind: 'jump', x: edge, y: to.y, arc: 36, perch: to }];
+    }
+
+    const rise = from.y - to.y;
+    const walls = to.walls.map(({ x: wallX, facing }) => {
+      const takeoff = clamp(wallX, from.left, from.right);
+      const gripY = Math.min(from.y - 12, to.bottom + 32);
+      return { wallX, facing, takeoff, gripY, cost: Math.abs(takeoff - x) + Math.abs(takeoff - wallX) * 1.5 };
+    }).filter(({ wallX, takeoff, gripY }) => (
+      gripY >= to.y + 32 && from.y - gripY <= (highJump ? from.y : 170)
+      && Math.abs(takeoff - wallX) <= (highJump ? 340 : 170)
+    )).sort((a, b) => a.cost - b.cost);
+
+    if (rise >= (highJump ? 54 : 74) && walls.length) {
+      const { wallX, facing, takeoff, gripY } = walls[0];
+      const approachKind = highJump && Math.abs(takeoff - x) > 260 ? 'dash' : 'walk';
+      return [{ kind: approachKind, x: takeoff, y: from.y },
+        { kind: 'jump', x: wallX, y: gripY, arc: highJump ? 52 : 25 },
+        { kind: 'climb', x: wallX, y: to.y + 28, facing },
+        { kind: 'jump', x: facing > 0 ? to.left : to.right, y: to.y, arc: 38, perch: to }];
+    }
+
+    const landing = clamp(x, to.left, to.right);
+    const takeoff = clamp(landing, from.left, from.right);
+    const gap = Math.abs(landing - takeoff);
+    if (highJump) {
+      const approachKind = Math.abs(takeoff - x) > 260 ? 'dash' : 'walk';
+      return [{ kind: approachKind, x: takeoff, y: from.y },
+        { kind: 'jump', x: landing, y: to.y, arc: clamp(46 + Math.abs(rise) * 0.14 + gap * 0.16, 42, 120), perch: to }];
+    }
+    if (rise > 112 || rise < -210 || gap > 255 || (rise < -52 && gap < 42)) return null;
+    return [{ kind: 'walk', x: takeoff, y: from.y },
+      { kind: 'jump', x: landing, y: to.y, arc: clamp(33 + gap * 0.18, 33, 76), perch: to }];
+  }
 
   const QUIPS = {
     neko: {
@@ -34,6 +142,23 @@ function component(fx) {
       wake: ['Nya?! Awake!', 'Oh! Hi~', 'Good morning!'],
       float: ['Free roam!', 'Desk mode! ★'],
       dock: ['Home sweet box!', 'Back on stage!'],
+      mouse: ['A mouse!'],
+      catch: ['Gotcha! ★'],
+      star: ['Found a star! ★'],
+      yarn: ['It rolls! ♪'],
+      butterfly: ['Bye-bye, butterfly!'],
+      box: ['Jackpot! ★'],
+      cook: ['A pinch of tuna!', 'Chef Koma, on duty!'],
+      cooked: ['Soup’s on! ♪', 'Purr-fect! ★'],
+      tv: ['My show’s on! ♪', 'Just one episode…'],
+      tvTwist: ['Wait, that’s the villain?!', 'That cut! ★'],
+      kibble: ['Snack break! ♪', 'Hear that crunch?'],
+      fed: ['Gochisousama~ ♪', 'All gone! ★'],
+      coffee: ['Brewing focus…', 'Warm mug time~'],
+      caffeinated: ['Wide awake!! ★', '100% charged! ♪'],
+      laptop: ['Tip-tap-tap… ♪', 'Crunching numbers!'],
+      laptopBug: ['Wait—what’s that?!', 'Whoa, syntax shock!'],
+      laptopDone: ['Shipped it! ★', 'All green! ♪'],
     },
     mecha: {
       pat: ['BEEP-PURR ♪', 'MORALE +10!', 'HEADPAT OK ★', 'SYSTEM WARM!'],
@@ -46,13 +171,30 @@ function component(fx) {
       wake: ['ONLINE!!', 'BOOT READY ★', 'PING!'],
       float: ['DESKTOP DEPLOY!', 'ROAMING MODE ★'],
       dock: ['DOCKING OK!', 'BAY SECURED!'],
+      mouse: ['TARGET SPOTTED!'],
+      catch: ['TARGET SECURED ★'],
+      star: ['ENERGY +1 ★'],
+      yarn: ['ROLL TEST COMPLETE'],
+      butterfly: ['FLIGHT PATH LOGGED'],
+      box: ['BONUS CACHE ★'],
+      cook: ['SOUP.EXE RUNNING', 'TUNA STOCK ONLINE'],
+      cooked: ['FLAVOR CHECK: PASS ★', 'SERVING TEMP OK ♪'],
+      tv: ['SIGNAL LOCKED ♪', 'ANIME FEED ONLINE'],
+      tvTwist: ['PLOT TWIST DETECTED!', 'SAKUGA SPIKE ★'],
+      kibble: ['REFUEL IN PROGRESS', 'KIBBLE PORT OPEN ♪'],
+      fed: ['FUEL CELLS FULL ★', 'BOWL SCAN: EMPTY'],
+      coffee: ['ESPRESSO CORE WARMING', 'CAFFEINE LOAD…'],
+      caffeinated: ['TURBO AWAKE!! ★', 'CLOCK 120% ♪'],
+      laptop: ['COMPILING… ♪', 'EXECUTING SCRIPT'],
+      laptopBug: ['ERR 500 DETECTED!!', 'WAIT—WHO WROTE THIS?!'],
+      laptopDone: ['BUILD PASSED ★', 'ZERO WARNINGS ♪'],
     },
   };
 
   class SakugaPet extends fx.Base {
     static delegates = true;
     static observedAttributes = [
-      'name', 'character', 'floating', 'mood', 'autonomy', 'show-controls', 'label',
+      'name', 'character', 'floating', 'overlay', 'mood', 'autonomy', 'show-controls', 'label',
     ];
 
     static css = `
@@ -68,6 +210,15 @@ function component(fx) {
       :host([floating]) {
         isolation: auto;
         z-index: 2147482500;
+      }
+      :host([floating][overlay]) {
+        position: fixed;
+        left: 0;
+        top: 0;
+        width: 0;
+        height: 0;
+        overflow: visible;
+        pointer-events: none;
       }
 
       .shell {
@@ -125,6 +276,15 @@ function component(fx) {
       .nametag-dot.is-dash { background: #ff9b54; }
       .nametag-dot.is-sleep { background: var(--sk-soft); }
       .nametag-dot.is-surprised { background: var(--sk-acc); }
+      .nametag-dot.is-focused { background: var(--sk-pri); }
+      .nametag-dot.is-content { background: #38c98a; }
+      .nametag-dot.is-shocked { background: #ff4365; }
+      .nametag-dot.is-cry { background: #4bb3ff; }
+      .nametag-dot.is-starry { background: #ff9b54; }
+      .nametag-dot.is-smug { background: var(--sk-pri); }
+      .nametag-dot.is-angry { background: #ff4365; }
+      .nametag-dot.is-dizzy { background: #ff9b54; }
+      .nametag-dot.is-love { background: var(--sk-acc); }
       .nametag-txt {
         font: italic 900 11.5px/1.15 "Avenir Next", "Nunito", -apple-system, "Segoe UI", system-ui, sans-serif;
         letter-spacing: 0.04em;
@@ -218,21 +378,35 @@ function component(fx) {
         left: 0;
         top: 0;
         z-index: 5;
-        max-width: 196px;
-        padding: 6px 12px 7px;
+        max-width: var(--sk-pet-bubble-max, 224px);
+        padding: 7px 13px 8px;
         border: 2.8px solid var(--sk-ink);
-        border-radius: 13px;
+        border-radius: 14px;
         background: var(--sk-card);
         color: var(--sk-ink);
         box-shadow: 4px 4px 0 var(--sk-soft);
-        font: italic 900 13px/1.2 "Avenir Next", "Nunito", -apple-system, "Segoe UI", system-ui, sans-serif;
+        font: var(--sk-pet-bubble-style, italic) 900 13px/1.32 "Avenir Next", "Nunito", "PingFang SC", "Microsoft YaHei", -apple-system, "Segoe UI", system-ui, sans-serif;
         letter-spacing: -0.01em;
-        white-space: nowrap;
         text-align: center;
+        overflow-wrap: anywhere;
         pointer-events: none;
         transform-origin: var(--tail-x, 50%) 115%;
         transform: translate(-9999px, -9999px) scale(0);
         will-change: transform;
+      }
+      .bubble[data-mood="shocked"],
+      .bubble[data-mood="angry"] {
+        border-color: var(--sk-ink);
+        box-shadow: 4px 4px 0 var(--sk-acc);
+      }
+      .bubble[data-mood="love"] {
+        box-shadow: 4px 4px 0 var(--sk-acc);
+      }
+      .bubble[data-mood="cry"] {
+        box-shadow: 4px 4px 0 #4bb3ff;
+      }
+      .bubble[data-mood="starry"] {
+        box-shadow: 4px 4px 0 #ff9b54;
       }
       .bubble::after {
         content: "";
@@ -252,6 +426,46 @@ function component(fx) {
         border: 4.5px solid transparent;
         border-top: 7px solid var(--sk-card);
         z-index: 1;
+      }
+      .bubble.side-left {
+        transform-origin: 105% 50%;
+      }
+      .bubble.side-left::after {
+        left: 100%;
+        top: 50%;
+        margin-left: 0;
+        margin-top: -7px;
+        border: 7px solid transparent;
+        border-left: 10px solid var(--sk-ink);
+      }
+      .bubble.side-left::before {
+        left: calc(100% - 3.6px);
+        top: 50%;
+        margin-left: 0;
+        margin-top: -4.5px;
+        border: 4.5px solid transparent;
+        border-left: 7px solid var(--sk-card);
+      }
+      .bubble.side-right {
+        transform-origin: -5% 50%;
+      }
+      .bubble.side-right::after {
+        left: auto;
+        right: 100%;
+        top: 50%;
+        margin-left: 0;
+        margin-top: -7px;
+        border: 7px solid transparent;
+        border-right: 10px solid var(--sk-ink);
+      }
+      .bubble.side-right::before {
+        left: auto;
+        right: calc(100% - 3.6px);
+        top: 50%;
+        margin-left: 0;
+        margin-top: -4.5px;
+        border: 4.5px solid transparent;
+        border-right: 7px solid var(--sk-card);
       }
 
       /* ── Compact Manga Action Pill Bar ── */
@@ -377,6 +591,21 @@ function component(fx) {
         z-index: 2147482510;
         pointer-events: auto;
       }
+      :host([floating]) .float-dock.hidden {
+        display: none;
+      }
+      :host([floating][overlay]) .dock-placeholder {
+        display: none;
+      }
+      @media (max-width: 480px) {
+        :host([floating]) .float-dock {
+          top: 8px;
+          bottom: auto;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .act-hunt { display: none; }
+      }
     `;
 
     // ─── Attribute & property accessors ───
@@ -398,10 +627,19 @@ function component(fx) {
     get floating() { return this.hasAttribute('floating'); }
     set floating(v) { this.toggleAttribute('floating', !!v); }
 
+    get overlay() { return this.hasAttribute('overlay'); }
+    set overlay(v) { this.toggleAttribute('overlay', !!v); }
+
+    get quips() { return this._customQuips || null; }
+    set quips(v) { this.setQuips(v); }
+
     get mood() { return this._mood || 'idle'; }
     set mood(v) {
       const m = String(v || 'idle').toLowerCase();
-      if (MOODS.has(m)) this._setMood(m, true);
+      if (MOODS.has(m)) {
+        this._stopActivity();
+        this._setMood(m, true);
+      }
     }
 
     get autonomy() {
@@ -440,7 +678,7 @@ function component(fx) {
         + `<div class="combo-tag" aria-hidden="true"></div>`
         + `<div class="dock-placeholder" part="placeholder">`
         + `<div class="dock-note">${nm} is roaming your screen!</div>`
-        + `<div class="dock-sub">Drag, toss, or pat along the viewport floor.</div>`
+        + `<div class="dock-sub">Climb between platforms, chase mice, or drag and toss.</div>`
         + `<button type="button" class="pill pri act-dock">Call Back to Stage</button>`
         + `</div>`
         + `<div class="playfield">`
@@ -449,6 +687,7 @@ function component(fx) {
         + `<button type="button" class="pet-hit" part="pet" tabindex="0"></button>`
         + `<div class="bubble" part="bubble" role="status" aria-live="polite"></div>`
         + `<div class="float-dock">`
+        + `<button type="button" class="pill act-hunt">Chase Mouse</button>`
         + `<button type="button" class="pill acc act-float-pat">Pat</button>`
         + `<button type="button" class="pill pri act-float-dock">Dock ${nm}</button>`
         + `</div>`
@@ -476,6 +715,7 @@ function component(fx) {
       this.elMoodDot = this.$('.nametag-dot');
       this.elComboTag = this.$('.combo-tag');
       this.elControls = this.$('.controls');
+      this.elFloatDock = this.$('.float-dock');
       this.elSleepBtn = this.$('.act-sleep');
       this.elDockNote = this.$('.dock-note');
       this.elFloatDockBtn = this.$('.act-float-dock');
@@ -528,9 +768,29 @@ function component(fx) {
       this._flipDir = 1;
       this._armsUpT = 0;
       this._panicEyesT = 0;
+      this._shiverT = 0;
+      this._pokeT = 0;
+      this._hopOffset = 0;
+      this._hopT = 0;
+      this._hopDur = 0;
+      this._lookOverride = null;
+      this._lookOverrideUntil = 0;
+      this._emoteParts = [];
+      this._emoteAcc = 0;
+      this._customQuips = null;
       this._walkPhase = 0;
       this._walkTarget = null;
       this._walkSpeed = 68;
+      this._nextAdventureAt = rnd(5, 8);
+      this._adventure = null;
+      this._activity = null;
+      this._lastActivity = null;
+      this._perch = null;
+      this._climbPhase = null;
+      this._caughtMouseUntil = 0;
+      this._encounterAfter = null;
+      this._lastEncounter = null;
+      this._surfaceCheckAt = 0;
       this._blinkAt = 3.2;
       this._blinkT = 0;
       this._idleTime = 0;
@@ -601,6 +861,8 @@ function component(fx) {
     disconnectedCallback() {
       super.disconnectedCallback();
       this._unbindGlobalListeners();
+      this._stopAdventure();
+      this._leavePerch();
     }
 
     attributeChangedCallback(name, oldV, newV) {
@@ -616,16 +878,26 @@ function component(fx) {
         this._syncControlsVisibility();
       } else if (name === 'mood') {
         const m = String(newV || 'idle').toLowerCase();
-        if (MOODS.has(m) && m !== this._mood) this._setMood(m, false);
+        if (MOODS.has(m) && m !== this._mood) {
+          this._stopActivity();
+          this._setMood(m, false);
+        }
       } else if (name === 'floating') {
         this._handleFloatChange(this.floating);
+      } else if (name === 'overlay') {
+        this._measurePlayfield(false);
+        this._syncHitboxAndBubble();
       } else if (name === 'autonomy') {
-        if (!this.autonomy) this._walkTarget = null;
+        if (!this.autonomy) {
+          this._walkTarget = null;
+          if (this._adventure?.automatic || this._activity?.automatic) this._stopAdventure();
+        }
       }
     }
 
     // ─── Public API ───
     pat() {
+      this._stopAdventure();
       const waking = this._mood === 'sleep';
       this._idleTime = 0;
       this._walkTarget = null;
@@ -683,6 +955,7 @@ function component(fx) {
     }
 
     jump() {
+      this._stopAdventure();
       const seq = ++this._actionSeq;
       this._idleTime = 0;
       this._walkTarget = null;
@@ -708,6 +981,7 @@ function component(fx) {
         this.earLS.to = 0;
         this.earRS.to = 0;
         this.vy = -515;
+        this._leavePerch();
         if (Math.abs(this.vx) < 20) this.vx = this.facing * rnd(24, 58);
         this._grounded = false;
         this._armsUpT = 0.55;
@@ -726,6 +1000,7 @@ function component(fx) {
     }
 
     dash(dir) {
+      this._stopAdventure();
       const seq = ++this._actionSeq;
       this._idleTime = 0;
       this._walkTarget = null;
@@ -740,6 +1015,8 @@ function component(fx) {
 
       if (fx.calm) {
         const minX = 42, maxX = Math.max(minX, this._W - 42);
+        this._leavePerch();
+        if (this.floating) this.y = this._groundY;
         this.x = clamp(this.x + d * 88, minX, maxX);
         this._resetScarfAroundPet();
         this.say(this._pickQuip('dash'), 1300);
@@ -753,7 +1030,7 @@ function component(fx) {
       this.tiltS.to = d * 0.24;
       this.earLS.to = -d * 0.52;
       this.earRS.to = -d * 0.52;
-      this.vx = -d * 35;
+      if (!this._perch) this.vx = -d * 35;
 
       const rear = this._petPagePos(-d * 20, -10);
       ticks(rear.x, rear.y - 14, { n: 3, r: 4, len: 12, dir: d > 0 ? Math.PI - 0.35 : 0.35, fan: 0.4, life: 0.24 });
@@ -767,6 +1044,7 @@ function component(fx) {
         this._dashSmear = 0.48;
         this.vx = d * (this.floating ? 840 : 475);
         this.vy = -105;
+        this._leavePerch();
         this._grounded = false;
 
         const p = this._petPagePos(-d * 18, -30);
@@ -804,6 +1082,7 @@ function component(fx) {
     }
 
     sleep(on) {
+      this._stopAdventure();
       const next = on === undefined ? this._mood !== 'sleep' : !!on;
       this._idleTime = 0;
       this._walkTarget = null;
@@ -842,6 +1121,7 @@ function component(fx) {
     }
 
     celebrate() {
+      this._stopAdventure();
       const seq = ++this._actionSeq;
       this._idleTime = 0;
       this._walkTarget = null;
@@ -870,6 +1150,7 @@ function component(fx) {
         this.earLS.to = 0;
         this.earRS.to = 0;
         this.vy = -515;
+        this._leavePerch();
         this._grounded = false;
         this._flipActive = true;
         this._flipT = 0;
@@ -930,8 +1211,97 @@ function component(fx) {
       this.floating = !this.floating;
     }
 
+    huntMouse() {
+      return this.playEncounter('mouse');
+    }
+
+    playEncounter(kind) {
+      if (!ENCOUNTERS.includes(kind)) return false;
+      if (!this.isConnected || !this.floating || fx.calm || this._ptrDown) return false;
+      if (this._adventure?.kind === kind) return true;
+      this._stopAdventure();
+      return this._startAdventure(kind, false);
+    }
+
+    playActivity(kind) {
+      if (!ACTIVITY_KINDS.includes(kind) || !this.isConnected || !this._inited || this._ptrDown || !this._grounded) return false;
+      this._stopAdventure();
+      this._startActivity(kind, false);
+      return true;
+    }
+
+    setQuips(custom) {
+      if (!custom || typeof custom !== 'object') {
+        this._customQuips = null;
+        return;
+      }
+      this._customQuips = custom;
+    }
+
+    lookAt(target, ms = 1800) {
+      if (!this.isConnected || !this._inited) return false;
+      let tx = null, ty = null;
+      if (target?.nodeType === 1) {
+        const r = target.getBoundingClientRect();
+        tx = r.left + r.width * 0.5;
+        ty = r.top + r.height * 0.5;
+      } else if (target && Number.isFinite(target.x) && Number.isFinite(target.y)) {
+        tx = target.x;
+        ty = target.y;
+      }
+      if (tx === null || ty === null) return false;
+      this._lookOverride = { x: tx, y: ty };
+      this._lookOverrideUntil = this._t + clamp(Number(ms) || 1800, 300, 8000) / 1000;
+      const r = this.elPlay.getBoundingClientRect();
+      const headScreenX = r.left + this.x;
+      if (Math.abs(tx - headScreenX) > 12) this.facing = tx >= headScreenX ? 1 : -1;
+      return true;
+    }
+
+    perform(action, { mood, text, duration = 2200, effect } = {}) {
+      if (!this.isConnected || !this._inited || this._ptrDown) return false;
+      this._stopAdventure();
+      const seq = ++this._actionSeq;
+      const ms = Number.isFinite(duration) ? clamp(duration, 400, 10000) : 2200;
+      const nextMood = mood && MOODS.has(mood) ? mood : null;
+      this._walkTarget = null;
+      this._idleTime = 0;
+      this._nextAutoAt = this._t + ms / 1000 + 1;
+      this._nextAdventureAt = Math.max(this._nextAdventureAt, this._nextAutoAt);
+      if (nextMood) this._setMood(nextMood, true, ms / 1000);
+      if (seq !== this._actionSeq || !this.isConnected) return false;
+      const clean = String(text ?? '').trim();
+      if (clean) this.say(clean, ms);
+      if (ACTIONS.has(action)) this._runAction(action, seq);
+      const eff = effect ?? (nextMood ? DEFAULT_EFFECT[nextMood] : undefined);
+      if (eff && eff !== 'none') this._triggerEffect(eff);
+      this._draw();
+      return true;
+    }
+
+    reactTo(target, { text = '', mood = 'happy', duration = 2400, effect, action, force = false } = {}) {
+      if (!this.isConnected || !this._inited || this._ptrDown) return false;
+      const expression = MOODS.has(mood) ? mood : 'happy';
+      const reaction = {
+        target: target?.nodeType === 1 ? target : null,
+        text: String(text ?? '').trim(),
+        mood: expression,
+        duration: Number.isFinite(duration) ? clamp(duration, 400, 10000) : 2400,
+        effect: effect ?? DEFAULT_EFFECT[expression],
+        action: ACTIONS.has(action) ? action : null,
+        force: !!force,
+      };
+      this._stopAdventure();
+      if (this.floating && !fx.calm && reaction.target
+        && this._startAdventure('reaction', false, reaction)) return true;
+      this._finishReaction(reaction, null);
+      return true;
+    }
+
     reset() {
       this._actionSeq++;
+      this._stopAdventure();
+      this._leavePerch();
       this._dragging = false;
       this._ptrDown = false;
       this.elHit.classList.remove('grabbing');
@@ -945,6 +1315,14 @@ function component(fx) {
       this._flipActive = false;
       this._flipT = 0;
       this._dashSmear = 0;
+      this._shiverT = 0;
+      this._pokeT = 0;
+      this._hopT = 0;
+      this._hopDur = 0;
+      this._hopOffset = 0;
+      this._emoteParts = [];
+      this._lookOverride = null;
+      this._lookOverrideUntil = 0;
       this._combo = 0;
       this._comboUntil = 0;
       this.comboS.to = 0;
@@ -964,9 +1342,163 @@ function component(fx) {
 
     // ─── Internal state helpers ───
     _pickQuip(kind) {
-      const bank = QUIPS[this.character] || QUIPS.neko;
-      const arr = bank[kind] || bank.pat;
+      const ch = this.character;
+      const customBank = this._customQuips?.[ch] || this._customQuips;
+      const customArr = Array.isArray(customBank?.[kind]) && customBank[kind].length ? customBank[kind] : null;
+      const bank = QUIPS[ch] || QUIPS.neko;
+      const arr = customArr || bank[kind] || bank.pat;
       return arr[(this._quipIdx++) % arr.length];
+    }
+
+    _runAction(action, seq) {
+      if (fx.calm) return;
+      if (action === 'hop') {
+        this._hopDur = 0.42;
+        this._hopT = 0.001;
+        this.sqY.x = 1.24;
+        this.sqY.to = 1;
+        this._armsUpT = Math.max(this._armsUpT, 0.55);
+        this.earLS.v -= 7;
+        this.earRS.v += 7;
+        const foot = this._petPagePos(0, -2);
+        puff(foot.x - 10, foot.y, { size: 6.5, n: 3, vx: -28, vy: -8, life: 0.4 });
+        puff(foot.x + 10, foot.y, { size: 6.5, n: 3, vx: 28, vy: -8, life: 0.4 });
+      } else if (action === 'shiver') {
+        this._shiverT = 1.05;
+        this.sqY.x = 1.16;
+        this.sqY.to = 1;
+        this.earLS.to = -0.34;
+        this.earRS.to = 0.34;
+        this.earLS.v -= 10;
+        this.earRS.v += 10;
+        this.tailS.v += this.facing * 16;
+        later(900, () => {
+          if (seq === this._actionSeq && this.isConnected) {
+            this.earLS.to = 0;
+            this.earRS.to = 0;
+          }
+        });
+      } else if (action === 'nod') {
+        this.sqY.x = 0.82;
+        this.sqY.v += 2.2;
+        this.sqY.to = 1;
+        this.tiltS.x = this.facing * 0.14;
+        later(210, () => {
+          if (seq !== this._actionSeq || !this.isConnected) return;
+          this.sqY.x = 0.84;
+          this.sqY.v += 2.2;
+          this.tiltS.x = this.facing * 0.12;
+        });
+      } else if (action === 'slump') {
+        this.sqY.to = 0.80;
+        this.sqY.x = 0.72;
+        this.earLS.to = 0.48;
+        this.earRS.to = -0.48;
+        this.tiltS.to = -this.facing * 0.08;
+        later(1400, () => {
+          if (seq !== this._actionSeq || !this.isConnected) return;
+          this.sqY.to = 1;
+          this.earLS.to = 0;
+          this.earRS.to = 0;
+          this.tiltS.to = 0;
+        });
+      } else if (action === 'cheer') {
+        this._armsUpT = 1.25;
+        this._hopDur = 0.34;
+        this._hopT = 0.001;
+        this.sqY.x = 1.22;
+        this.sqY.to = 1;
+        this.tailS.v += this.facing * 18;
+        this.earLS.v -= 8;
+        this.earRS.v += 8;
+        later(380, () => {
+          if (seq !== this._actionSeq || !this.isConnected) return;
+          this._hopDur = 0.34;
+          this._hopT = 0.001;
+          this.sqY.x = 1.2;
+        });
+      } else if (action === 'poke') {
+        this._pokeT = 0.92;
+        this.sqY.x = 0.86;
+        this.sqY.to = 1;
+        this.tiltS.to = this.facing * 0.18;
+        later(180, () => {
+          if (seq !== this._actionSeq || !this.isConnected) return;
+          const paw = this._petPagePos(this.facing * 16, -2);
+          ticks(paw.x, paw.y, { n: 3, r: 4, len: 10, dir: Math.PI / 2, fan: 0.7, life: 0.32 });
+        });
+        later(650, () => {
+          if (seq === this._actionSeq && this.isConnected) this.tiltS.to = 0;
+        });
+      } else if (action === 'spin') {
+        this._flipActive = true;
+        this._flipT = 0;
+        this._flipDir = this.facing;
+        this._hopDur = 0.56;
+        this._hopT = 0.001;
+        this._armsUpT = 0.9;
+        this.sqY.x = 1.26;
+        this.sqY.to = 1;
+        this.tailS.v += this.facing * 18;
+      }
+    }
+
+    _triggerEffect(effect) {
+      if (fx.calm || !effect || effect === 'none') return;
+      const side = this._openSide();
+      const p = this._petPagePos(side * 28, -48);
+      const c = this._petPagePos(0, -40);
+      if (effect === 'sparkle') {
+        kira(p.x, p.y, { r: 13, life: 0.52 });
+        later(70, () => {
+          if (!this.isConnected) return;
+          const p2 = this._petPagePos(-side * 28, -28);
+          kira(p2.x, p2.y, { r: 9, life: 0.44 });
+        });
+      } else if (effect === 'ticks') {
+        ticks(p.x, p.y, { n: 3, len: 10, dir: side > 0 ? -0.65 : -2.5, life: 0.36 });
+      } else if (effect === 'impact') {
+        this.earLS.v -= 6;
+        this.earRS.v += 6;
+        ticks(p.x, p.y, { n: 4, len: 12, dir: side > 0 ? -0.65 : -2.5, life: 0.42 });
+      } else if (effect === 'shock') {
+        this.earLS.v -= 8;
+        this.earRS.v += 8;
+        ticks(c.x - 30, c.y - 20, { n: 3, r: 6, len: 12, dir: -2.42, fan: 0.44, life: 0.42 });
+        ticks(c.x + 30, c.y - 20, { n: 3, r: 6, len: 12, dir: -0.72, fan: 0.44, life: 0.42 });
+        wob(c.x - 32, c.y + 2, { dir: -1, r: 10, life: 0.38 });
+        wob(c.x + 32, c.y + 2, { dir: 1, r: 10, life: 0.38 });
+        const sfxX = clamp(c.x + side * 68, 70, (window.innerWidth || 900) - 70);
+        const sfxY = Math.max(46, c.y - 28);
+        sfx('pon', sfxX, sfxY, { size: 62, rot: side * 0.1, life: 0.52, ...hollow() });
+      } else if (effect === 'tears') {
+        splash(c.x, c.y + 18, { w: 30, h: 16, life: 0.55 });
+        wob(c.x - 28, c.y, { dir: -1, r: 10, life: 0.4 });
+        wob(c.x + 28, c.y, { dir: 1, r: 10, life: 0.4 });
+      } else if (effect === 'hearts') {
+        kira(p.x, p.y, { r: 12, life: 0.54 });
+        ticks(p.x + side * 6, p.y - 6, { n: 3, r: 5, len: 11, dir: side > 0 ? -0.6 : -2.5, life: 0.38 });
+        later(80, () => {
+          if (!this.isConnected) return;
+          const p2 = this._petPagePos(-side * 30, -40);
+          kira(p2.x, p2.y, { r: 10, life: 0.5 });
+        });
+      } else if (effect === 'anger') {
+        ticks(p.x, p.y, { n: 4, r: 5, len: 14, dir: side > 0 ? -0.65 : -2.5, fan: 0.5, life: 0.4 });
+        puff(c.x - 24, c.y - 24, { size: 6.5, n: 3, vx: -28, vy: -32, life: 0.48 });
+        puff(c.x + 24, c.y - 24, { size: 6.5, n: 3, vx: 28, vy: -32, life: 0.48 });
+      } else if (effect === 'celebrate') {
+        burst(c.x, c.y - 6, { r: 54, spikes: 13, life: 0.38, layer: this.back });
+        shards(c.x, c.y - 8, { n: 8, speed: 195, size: 5.2, life: 0.62, dir: -Math.PI / 2, arc: 4.5, grav: 360 });
+        kira(c.x - 36, c.y - 22, { r: 12, life: 0.54 });
+        kira(c.x + 36, c.y - 20, { r: 10, life: 0.5 });
+        sfx('pon', clamp(c.x + side * 64, 70, (window.innerWidth || 900) - 70), Math.max(46, c.y - 24), {
+          size: 62, rot: side * 0.1, life: 0.58, ...hollow(),
+        });
+      } else if (effect === 'sweat') {
+        wob(c.x + side * 26, c.y - 16, { dir: side, r: 10, life: 0.45 });
+        ticks(p.x, p.y, { n: 2, r: 5, len: 10, dir: side > 0 ? -0.45 : -2.65, life: 0.34 });
+      }
     }
 
     _openSide() {
@@ -998,6 +1530,7 @@ function component(fx) {
 
     _setMood(next, emitEvt, durationSec = 0) {
       if (!MOODS.has(next)) return;
+      if (next === 'sleep' && this._adventure) this._stopAdventure();
       const changed = next !== this._mood;
       this._mood = next;
       this._moodUntil = durationSec > 0 ? this._t + durationSec : 0;
@@ -1005,10 +1538,32 @@ function component(fx) {
       if (next !== 'sleep') {
         this._sleepZ = [];
         if (this.sqY.to < 0.95 && !this._dragging) this.sqY.to = 1;
-        this.earLS.to = 0;
-        this.earRS.to = 0;
+        if (next === 'cry') {
+          this.earLS.to = 0.34;
+          this.earRS.to = -0.34;
+        } else if (next === 'shocked') {
+          this.earLS.to = -0.22;
+          this.earRS.to = 0.22;
+        } else if (next === 'angry') {
+          this.earLS.to = 0.26;
+          this.earRS.to = -0.26;
+        } else if (next === 'smug') {
+          this.earLS.to = -0.1;
+          this.earRS.to = 0.2;
+        } else {
+          this.earLS.to = 0;
+          this.earRS.to = 0;
+        }
+      }
+      if (changed) {
+        if (next === 'cry' || next === 'love') this._emoteAcc = 0;
+        if (next !== 'cry' && next !== 'love') this._emoteParts = [];
       }
 
+      if (this.elBubble) {
+        if (next === 'idle') delete this.elBubble.dataset.mood;
+        else this.elBubble.dataset.mood = next;
+      }
       if (this.elMoodDot) {
         this.elMoodDot.className = `nametag-dot is-${next}`;
       }
@@ -1031,6 +1586,9 @@ function component(fx) {
       if (this.elControls) {
         this.elControls.classList.toggle('hidden', !this.showControls);
       }
+      if (this.elFloatDock) {
+        this.elFloatDock.classList.toggle('hidden', !this.showControls);
+      }
     }
 
     _syncAria() {
@@ -1045,6 +1603,12 @@ function component(fx) {
     _handleFloatChange(isFloat) {
       if (isFloat === this._wasFloating) return;
       this._wasFloating = isFloat;
+      this._actionSeq++;
+      this._stopAdventure();
+      this._leavePerch();
+      this._nextAdventureAt = this._t + rnd(5, 8);
+      this._idleTime = 0;
+      this._walkTarget = null;
 
       // Preserve exact screen position from last recorded stage rect before fixed switch
       const prevRect = this._lastStageRect || this.elStage.getBoundingClientRect();
@@ -1054,6 +1618,18 @@ function component(fx) {
       this._measurePlayfield(false);
 
       if (isFloat) {
+        if (this.overlay && this._t < 0.25) {
+          this.x = clamp(this._W - 108, 56, Math.max(56, this._W - 56));
+          this.y = this._groundY;
+          this.facing = -1;
+          this.vx = this.vy = 0;
+          this._grounded = true;
+          this._resetScarfAroundPet();
+          this._syncAria();
+          this._syncHitboxAndBubble();
+          this._draw();
+          return;
+        }
         this.x = clamp(prevScreenX, 56, Math.max(56, this._W - 56));
         this.y = clamp(prevScreenY, 80, this._groundY);
         this.vy = -210;
@@ -1068,6 +1644,11 @@ function component(fx) {
         this._grounded = false;
         this._setMood('happy', true, 1.1);
         this.say(this._pickQuip('dock'), 1600);
+      }
+      if (fx.calm) {
+        this.y = this._groundY;
+        this.vy = 0;
+        this._grounded = true;
       }
       this._resetScarfAroundPet();
       this._syncAria();
@@ -1120,12 +1701,17 @@ function component(fx) {
 
       const minX = 42, maxX = Math.max(minX, w - 42);
       if (centerPet) {
-        this.x = w * 0.5;
+        if (isFloat && this.hasAttribute('overlay')) {
+          this.x = clamp(w - 108, minX, maxX);
+          this.facing = -1;
+        } else {
+          this.x = w * 0.5;
+        }
         this.y = this._groundY;
         this._resetScarfAroundPet();
       } else {
         this.x = clamp(this.x, minX, maxX);
-        if (this._grounded || this.y > this._groundY) {
+        if ((this._grounded && !this._perch) || this.y > this._groundY) {
           this.y = this._groundY;
           this._grounded = true;
         }
@@ -1135,10 +1721,16 @@ function component(fx) {
     _readPalette() {
       const cs = getComputedStyle(this);
       const v = (name, fb) => (cs.getPropertyValue(name) || '').trim() || fb;
+      const card = v('--sk-card', fx.P.fill);
+      const ink = v('--sk-ink', fx.P.ink);
+      const soft = v('--sk-soft', fx.P.shade);
       this._pal = {
-        ink: v('--sk-ink', fx.P.ink),
-        card: v('--sk-card', fx.P.fill),
-        soft: v('--sk-soft', fx.P.shade),
+        ink,
+        card,
+        soft,
+        body: v('--sk-pet-body', card),
+        line: v('--sk-pet-ink', ink),
+        shade: v('--sk-pet-shade', soft),
         pri: v('--sk-pri', '#8f8df7'),
         acc: v('--sk-acc', fx.P.accent),
         dim: v('--sk-dim', '#8580b0'),
@@ -1153,6 +1745,411 @@ function component(fx) {
         x: r.left + window.scrollX + this.x + dx,
         y: r.top + window.scrollY + this.y + dy,
       };
+    }
+
+    // ─── Floating platform routes ───
+    _visibleSurfaces() {
+      const surfaces = [{ element: null, left: 42, right: Math.max(42, this._W - 42), y: this._groundY }];
+      for (const element of this.getRootNode().querySelectorAll(SURFACE)) {
+        if (element === this || this.contains(element)) continue;
+        const surface = this._readSurface(element);
+        if (surface) surfaces.push(surface);
+      }
+      return surfaces;
+    }
+
+    _readSurface(element, force = false) {
+      const setting = element.getAttribute('pet-surface')?.trim().toLowerCase();
+      if (!force && (setting === 'false' || setting === '0'
+        || (setting === undefined && !element.hasAttribute('data-sakuga-pet-surface')))) return null;
+      const edge = 'petSurfaceElement' in element ? element.petSurfaceElement : element;
+      if (!edge?.isConnected || edge.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) === false) return null;
+      const rect = edge.getBoundingClientRect();
+      if (rect.width < 12 || rect.height < 8 || rect.top < SURFACE_HEADROOM || rect.top > this._groundY - 20) return null;
+
+      const inset = Math.min(20, rect.width * 0.24);
+      const left = Math.max(38, rect.left + inset);
+      const right = Math.min(this._W - 38, rect.right - inset);
+      if (right < left || !this._surfaceExposed(element, edge, (left + right) / 2, rect.top + Math.min(10, rect.height / 2))) {
+        return null;
+      }
+      const walls = [
+        { x: clamp(rect.left - 24, 38, this._W - 38), facing: 1 },
+        { x: clamp(rect.right + 24, 38, this._W - 38), facing: -1 },
+      ];
+      return { element, edge, left, right, y: rect.top, bottom: rect.bottom, rect, walls, forced: !!force };
+    }
+
+    _surfaceExposed(element, edge, x, y) {
+      const root = element.getRootNode();
+      const front = root.elementsFromPoint(x, y).find((hit) => hit !== this && !this.contains(hit));
+      if (front !== element && !element.contains(front)) return false;
+      if (edge === element) return true;
+      const inner = edge.getRootNode().elementFromPoint(x, y);
+      return inner === edge || edge.contains(inner);
+    }
+
+    _surfaceStillUsable(surface) {
+      if (surface.element.getRootNode() !== this.getRootNode()) return false;
+      const current = this._readSurface(surface.element, !!surface.forced);
+      return current?.edge === surface.edge
+        && Math.abs(current.rect.top - surface.rect.top) < 6
+        && Math.abs(current.rect.left - surface.rect.left) < 6
+        && Math.abs(current.rect.right - surface.rect.right) < 6
+        && Math.abs(current.rect.bottom - surface.rect.bottom) < 12;
+    }
+
+    _checkAdventureSurfaces() {
+      this._surfaceCheckAt = this._t + 0.15;
+      if (this._perch && !this._surfaceStillUsable(this._perch)) {
+        this._leavePerch();
+        this._stopActivity();
+      }
+      const adventure = this._adventure;
+      if (adventure && (adventure.width !== window.innerWidth || adventure.height !== window.innerHeight
+        || adventure.surfaces.some((surface) => !this._surfaceStillUsable(surface)))) {
+        this._stopAdventure();
+        if (adventure.reaction) this._finishReaction(adventure.reaction, null);
+      }
+    }
+
+    _leavePerch() {
+      if (!this._perch) return;
+      this._perch = null;
+      this._grounded = false;
+    }
+
+    _stopAdventure() {
+      this._nextAdventureAt = this._t + rnd(9, 16);
+      this._caughtMouseUntil = 0;
+      this._encounterAfter = null;
+      this._stopActivity();
+      if (!this._adventure) return;
+      this._adventure = null;
+      this._climbPhase = null;
+      this._dashSmear = 0;
+      this.vx = this.vy = 0;
+      this.sqY.to = 1;
+      this.tiltS.to = 0;
+      this._hideBubble();
+    }
+
+    _startAdventure(kind, automatic, reaction = null) {
+      const withMouse = kind === 'mouse';
+      const roaming = kind === 'roam';
+      this._checkAdventureSurfaces();
+      const surfaces = this._visibleSurfaces();
+      if (reaction?.target && reaction.force && !surfaces.some((s) => s.element === reaction.target)) {
+        const forced = this._readSurface(reaction.target, true);
+        if (forced) surfaces.push(forced);
+      }
+      const floor = surfaces[0];
+      const start = surfaces.find((surface) => surface.element === this._perch?.element) || floor;
+      const startX = clamp(this.x, start.left, start.right);
+      const approach = this._grounded && Math.abs(this.y - start.y) < 2 ? []
+        : [{ kind: 'jump', x: startX, y: start.y, arc: 0, perch: start }];
+      const routes = new Map([[start, { x: startX, cost: 0, steps: approach }]]);
+      const visited = new Set();
+      const reactionTarget = reaction ? surfaces.find((surface) => surface.element === reaction.target) : null;
+
+      // If a reaction targets a card while Koma is already elevated (e.g. previous tab card hid),
+      // leap straight across instead of dropping to the viewport floor first.
+      if (reactionTarget && !this._perch && this.y < this._groundY - 40) {
+        const jumpX = clamp(this.x, reactionTarget.left, reactionTarget.right);
+        routes.set(reactionTarget, {
+          x: jumpX,
+          cost: 0.1,
+          steps: [{ kind: 'jump', x: jumpX, y: reactionTarget.y, arc: 44, perch: reactionTarget }],
+        });
+      }
+
+      // Find a route to each reachable surface before choosing where an encounter appears.
+      while (visited.size < routes.size) {
+        const [from, route] = [...routes].filter(([surface]) => !visited.has(surface))
+          .reduce((a, b) => a[1].cost <= b[1].cost ? a : b);
+        visited.add(from);
+        for (const to of surfaces) {
+          if (visited.has(to)) continue;
+          const regular = surfaceTransfer(from, to, route.x);
+          // A high leap from the floor gives a lone enabled control a route of its own,
+          // and explicit reactions can also super-leap directly to their target surface.
+          const allowHigh = !from.element || (reactionTarget && to === reactionTarget);
+          const steps = regular || (allowHigh && surfaceTransfer(from, to, route.x, true));
+          if (!steps) continue;
+          let { x } = route;
+          let y = from.y;
+          let cost = route.cost + (regular ? 0.2 : 1.4);
+          for (const step of steps) {
+            cost += Math.hypot(step.x - x, step.y - y) / STEP_SPEED[step.kind];
+            ({ x, y } = step);
+          }
+          if (cost < (routes.get(to)?.cost ?? Infinity)) routes.set(to, { x, cost, steps: [...route.steps, ...steps] });
+        }
+      }
+
+      const otherRoofs = [...routes.keys()].filter((surface) => surface.element && surface !== start);
+      const candidates = otherRoofs.length ? otherRoofs : [roaming && start.element ? floor : start];
+      const target = reaction ? reactionTarget : candidates[Math.floor(rnd(candidates.length))];
+      if (!routes.has(target) || (roaming && target === start)) return false;
+      const route = routes.get(target);
+      const steps = [...route.steps];
+      const { left, right, y } = target;
+      let mouse = null;
+      let prop = null;
+      if (withMouse) {
+        const farEdge = route.x < (left + right) / 2 ? right : left;
+        const baseX = lerp(farEdge, (left + right) / 2, rnd(0.1, 0.38));
+        mouse = { x: baseX, baseX, y, left, right, facing: farEdge === right ? -1 : 1, phase: rnd(TAU) };
+      } else if (roaming || reaction) {
+        const endX = (left + right) / 2;
+        if (Math.abs(endX - route.x) > 8) {
+          const moveKind = reaction && Math.abs(endX - route.x) > 150 ? 'dash' : 'walk';
+          steps.push({ kind: moveKind, x: endX, y });
+        }
+      } else {
+        const x = lerp(left, right, rnd(0.3, 0.7));
+        prop = { kind, x, y, rotation: 0 };
+        if (kind === 'box' || kind === 'butterfly') {
+          const approachSide = route.x < x ? -1 : 1;
+          const takeoff = clamp(x + approachSide * 36, left, right);
+          const landing = kind === 'box' ? clamp(x + approachSide * 26, left, right) : x;
+          steps.push({ kind: 'walk', x: takeoff, y });
+          steps.push({ kind: 'pounce', x: landing, y, arc: kind === 'butterfly' ? 36 : 17, perch: target });
+        } else {
+          steps.push({ kind: 'walk', x, y });
+        }
+        if (kind === 'yarn') {
+          const rollX = right - x > x - left ? Math.min(right, x + 78) : Math.max(left, x - 78);
+          steps.push({ kind: 'dash', x: rollX, y, roll: true });
+        }
+      }
+
+      this._actionSeq++;
+      this._flipActive = false;
+      this._walkTarget = null;
+      this._idleTime = 0;
+      this.vx = this.vy = 0;
+      this._surfaceCheckAt = 0;
+      this._adventure = {
+        kind, steps, automatic, mouse, prop, reaction, target, step: null, age: 0, closing: false,
+        width: this._W, height: this._H,
+        surfaces: [...new Set([start, target, ...steps.map((step) => step.perch)])].filter((surface) => surface?.element),
+      };
+      if (!roaming && !reaction) this._lastEncounter = kind;
+      this._setMood(withMouse ? 'surprised' : 'idle', true, withMouse ? 0.85 : 0);
+      if (mouse && this._adventure?.mouse === mouse) {
+        this.say(this._pickQuip('mouse'), 820);
+        this.emit('sakuga:mouse-appear', { surface: target.element });
+      }
+      return true;
+    }
+
+    _stepAdventure(dt) {
+      const adventure = this._adventure;
+      adventure.age += dt;
+      const mouse = adventure.mouse;
+      if (mouse && !adventure.closing) {
+        const nextX = clamp(mouse.baseX + 16 * Math.sin(adventure.age * 7 + mouse.phase), mouse.left, mouse.right);
+        if (Math.abs(nextX - mouse.x) > 0.1) mouse.facing = Math.sign(nextX - mouse.x);
+        mouse.x = nextX;
+      }
+      if ((mouse || adventure.prop) && adventure.age < 0.4) return;
+
+      if (!adventure.step && !adventure.steps.length && mouse && !adventure.closing) {
+        adventure.closing = true;
+        const facing = Math.sign(mouse.x - this.x) || this.facing;
+        const dashX = mouse.x - facing * Math.min(Math.abs(mouse.x - this.x) * 0.45, 56);
+        const catchX = clamp(mouse.x - facing * 12, mouse.left, mouse.right);
+        if (Math.abs(dashX - this.x) > 8) adventure.steps.push({ kind: 'dash', x: dashX, y: mouse.y, facing });
+        adventure.steps.push({ kind: 'pounce', x: catchX, y: mouse.y, facing, arc: 19, perch: adventure.target });
+      }
+
+      if (!adventure.step) {
+        const next = adventure.steps.shift();
+        if (!next) {
+          const arrival = adventure.reaction && this._surfaceStillUsable(adventure.target);
+          this._stopAdventure();
+          if (mouse) this._catchMouse(adventure);
+          if (adventure.prop) this._finishEncounter(adventure);
+          if (adventure.reaction) {
+            if (!arrival) this._leavePerch();
+            this._finishReaction(adventure.reaction, arrival ? adventure.target.element : null);
+          }
+          return;
+        }
+        const { x, y, kind } = next;
+        this.facing = next.facing || Math.sign(x - this.x) || this.facing;
+        const duration = Math.max(kind === 'walk' ? 0.02 : 0.22, Math.hypot(x - this.x, y - this.y) / STEP_SPEED[kind]);
+        adventure.step = { ...next, fromX: this.x, fromY: this.y, time: 0, duration };
+        if (kind === 'jump' || kind === 'climb' || kind === 'pounce') {
+          this._leavePerch();
+          this._grounded = false;
+          this.sqY.x = kind === 'climb' ? 1 : 1.13;
+        }
+        if (kind === 'climb') {
+          const grip = this._petPagePos(this.facing * 25, -33);
+          ticks(grip.x, grip.y, { n: 2, len: 8, dir: -Math.PI / 2, life: 0.2 });
+        }
+        if (kind === 'dash' || kind === 'pounce') {
+          this._dashSmear = 0.45;
+          if (next.roll) this._armsUpT = 0.28;
+          this.tiltS.to = this.facing * 0.22;
+          this._setMood('dash', true, duration + 0.25);
+          if (this._adventure !== adventure) return;
+          const p = this._petPagePos(-this.facing * 20, -22);
+          lines(p.x, p.y, { n: 5, dir: this.facing > 0 ? Math.PI : 0, len: 38, spread: 14, life: 0.2 });
+        }
+      }
+
+      const step = adventure.step;
+      step.time += dt;
+      const progress = clamp(step.time / step.duration, 0, 1);
+      const nextX = lerp(step.fromX, step.x, progress);
+      this.vx = (nextX - this.x) / dt;
+      this.x = nextX;
+      this.y = lerp(step.fromY, step.y, progress) - (step.arc || 0) * 4 * progress * (1 - progress);
+      this.y = Math.max(SURFACE_HEADROOM, this.y);
+      if (step.kind === 'walk' || step.kind === 'dash') this._walkPhase += dt * (step.kind === 'dash' ? 24 : 16);
+      if (step.roll) {
+        const prop = adventure.prop;
+        prop.x = lerp(step.fromX, step.x, 1 - (1 - progress) ** 2);
+        prop.rotation = (prop.x - step.fromX) / 11;
+      }
+      if (step.kind === 'climb') {
+        this._climbPhase = step.time * 21;
+        this.tiltS.to = this.facing * 0.18;
+      }
+      if (progress < 1) return;
+
+      if (step.perch) {
+        this._perch = step.perch.element ? step.perch : null;
+        this._grounded = true;
+        this.sqY.x = 0.86;
+      }
+      this._climbPhase = null;
+      this.tiltS.to = 0;
+      this.vx = 0;
+      adventure.step = null;
+    }
+
+    _catchMouse(adventure) {
+      this._caughtMouseUntil = this._t + 0.62;
+      this._setMood('happy', true, 1.35);
+      if (!this.floating || this._caughtMouseUntil <= this._t) return;
+      this._armsUpT = 0.65;
+      this.say(this._pickQuip('catch'), 1450);
+      const p = this._petPagePos(this.facing * 22, -18);
+      kira(p.x, p.y - 14, { r: 12, life: 0.48 });
+      puff(p.x, p.y + 14, { size: 6, n: 4, life: 0.32 });
+      this.emit('sakuga:mouse-catch', { surface: adventure.target.element });
+    }
+
+    _finishEncounter(adventure) {
+      const { kind, x, y } = adventure.prop;
+      if (kind === 'box' || kind === 'butterfly') {
+        this._encounterAfter = { kind, x, y, startedAt: this._t, facing: this.facing };
+      }
+      this._setMood('happy', true, 1.2);
+      if (!this.floating || !this.isConnected) return;
+      this._armsUpT = 0.55;
+      this.say(this._pickQuip(kind), 1300);
+      const p = this._petPagePos(0, -16);
+      if (kind === 'box') {
+        const lid = this._petPagePos(x - this.x, -20);
+        puff(lid.x, lid.y + 8, { size: 8, n: 4, life: 0.44 });
+        kira(lid.x, lid.y - 12, { r: 15, life: 0.48 });
+      } else if (kind === 'yarn') {
+        ticks(p.x, p.y, { n: 3, r: 5, life: 0.35 });
+      } else {
+        kira(p.x, p.y, { r: 15, life: 0.48 });
+      }
+      const event = { star: 'star-collect', yarn: 'yarn-play', butterfly: 'butterfly-follow', box: 'box-open' }[kind];
+      this.emit(`sakuga:${event}`, { surface: adventure.target.element });
+    }
+
+    _finishReaction(reaction, surface) {
+      const { target, text, mood, duration, effect, action } = reaction;
+      const seq = ++this._actionSeq;
+      this._walkTarget = null;
+      this._idleTime = 0;
+      this._nextAutoAt = this._t + duration / 1000 + 3.5;
+      this._nextAdventureAt = Math.max(this._nextAdventureAt, this._t + duration / 1000 + 7);
+      this._setMood(mood, true, duration / 1000);
+      if (seq !== this._actionSeq || !this.isConnected) return;
+      this.say(text, duration);
+      if (action) this._runAction(action, seq);
+      if (effect && effect !== 'none') this._triggerEffect(effect);
+      this._draw();
+      this.emit('sakuga:reaction', { target, surface, mood, text, action });
+    }
+
+    // ─── In-place idle scenes ───
+    _startActivity(kind, automatic) {
+      const still = fx.calm;
+      const scene = ACTIVITIES[kind];
+      const surface = this._perch?.element ?? null;
+      const side = this._openSide();
+      const duration = still ? 2.6 : scene.duration;
+      const activity = {
+        kind, automatic, surface, side, duration, still, age: 0, beat: 0, line: '',
+      };
+      this._actionSeq++;
+      this._lastActivity = kind;
+      this._walkTarget = null;
+      this._armsUpT = 0;
+      this._dashSmear = 0;
+      this._flipActive = false;
+      this.facing = side;
+      this.vx = this.vy = 0;
+      this._nextAutoAt = this._t + duration + 1.2;
+      this._activity = activity;
+      this._stepActivity(0);
+      if (this._activity !== activity) return;
+      this.emit('sakuga:activity-start', { kind, surface, automatic });
+      if (still) this._draw();
+    }
+
+    _stopActivity() {
+      const activity = this._activity;
+      if (!activity) return;
+      this._activity = null;
+      this.tiltS.to = 0;
+      if (this._mood === activity.mood) this._setMood('idle', false);
+      if (activity.line && this._bubbleText === activity.line) this._hideBubble();
+    }
+
+    _stepActivity(dt) {
+      const activity = this._activity;
+      activity.age += dt;
+      if (activity.age >= activity.duration) {
+        const { kind, surface, automatic } = activity;
+        this._stopAdventure();
+        this.emit('sakuga:activity-end', { kind, surface, automatic });
+        return;
+      }
+      const { beats } = ACTIVITIES[activity.kind];
+      while (beats[activity.beat]?.at <= activity.age && (!activity.still || activity.beat === 0)) {
+        const { mood, line, effect } = beats[activity.beat++];
+        if (mood) {
+          activity.mood = mood;
+          this._setMood(mood, true);
+          if (this._activity !== activity) return;
+        }
+        if (line) {
+          activity.line = this._pickQuip(line);
+          this.say(activity.line, activity.still ? activity.duration * 1000 : 1950);
+        }
+        if (!effect) continue;
+        const p = this._petPagePos(activity.side * 41, -35);
+        if (effect === 'steam') puff(p.x, p.y, { size: 6, n: 4, vy: -60, life: 0.48 });
+        if (effect === 'sparkle') kira(p.x, p.y - 5, { r: 11, life: 0.45 });
+        if (effect === 'ticks') ticks(p.x, p.y, { n: 3, len: 9, life: 0.38 });
+        if (effect === 'crunch') {
+          const bowl = this._petPagePos(activity.side * 38, -11);
+          ticks(bowl.x, bowl.y, { n: 3, len: 5, life: 0.26 });
+          this.sqY.x = 0.94;
+        }
+      }
     }
 
     // ─── Scarf Ribbon Physics ───
@@ -1228,6 +2225,7 @@ function component(fx) {
       this.$('.act-dock').addEventListener('click', () => { this.floating = false; });
       this.$('.act-float-dock').addEventListener('click', () => { this.floating = false; });
       this.$('.act-float-pat').addEventListener('click', () => this.pat());
+      this.$('.act-hunt').addEventListener('click', () => this.huntMouse());
 
       // Clicking empty floor in stage mode calls the pet curiously over
       this.elStageClick.addEventListener('pointerdown', (e) => {
@@ -1235,6 +2233,7 @@ function component(fx) {
         const r = this.elPlay.getBoundingClientRect();
         const tx = clamp(e.clientX - r.left, 44, Math.max(44, this._W - 44));
         if (Math.abs(tx - this.x) < 34) return;
+        this._stopActivity();
         this._idleTime = 0;
         if (this._mood === 'sleep') this._setMood('idle', true, 0);
         this._walkTarget = tx;
@@ -1255,6 +2254,7 @@ function component(fx) {
         e.preventDefault();
         e.stopPropagation();
         hit.focus({ preventScroll: true });
+        this._stopAdventure();
         this._ptrDown = true;
         this._dragging = false;
         this._dragStartX = e.clientX;
@@ -1279,6 +2279,7 @@ function component(fx) {
           this._dragging = true;
           this._actionSeq++;
           this._flipActive = false;
+          this._leavePerch();
           this._grounded = false;
           hit.classList.add('grabbing');
           this._setMood('surprised', true, 0);
@@ -1388,12 +2389,15 @@ function component(fx) {
         this._ptrY = e.clientY;
       };
       this._onResizeWin = () => {
+        this._checkAdventureSurfaces();
         this._measurePlayfield(false);
         this._syncHitboxAndBubble();
         this._draw();
       };
       window.addEventListener('pointermove', this._onPointerMoveWin, { passive: true });
       window.addEventListener('resize', this._onResizeWin, { passive: true });
+      this._onSurfaceScroll = () => { this._surfaceCheckAt = 0; };
+      window.addEventListener('scroll', this._onSurfaceScroll, { capture: true, passive: true });
     }
 
     _unbindGlobalListeners() {
@@ -1401,6 +2405,7 @@ function component(fx) {
       this._globBound = false;
       window.removeEventListener('pointermove', this._onPointerMoveWin);
       window.removeEventListener('resize', this._onResizeWin);
+      window.removeEventListener('scroll', this._onSurfaceScroll, true);
     }
 
     // ─── Frame Loop (Stepped on SakugaFX Shared Clock) ───
@@ -1435,7 +2440,22 @@ function component(fx) {
         this._hideBubble();
       }
 
+      if (this.floating && this._t >= this._surfaceCheckAt && (this._adventure || this._perch)) {
+        this._checkAdventureSurfaces();
+      }
       if (fx.calm) {
+        const reaction = this._adventure?.reaction;
+        if (this._adventure || this._caughtMouseUntil || this._encounterAfter || (this._activity && !this._activity.still)) {
+          this._stopAdventure();
+        }
+        if (!this._grounded && !this._dragging) {
+          this.y = this._groundY;
+          this.vx = this.vy = 0;
+          this._grounded = true;
+          this._resetScarfAroundPet();
+        }
+        if (reaction) this._finishReaction(reaction, null);
+        if (this._activity) this._stepActivity(dt);
         this._stepScarf(dt);
         this._syncHitboxAndBubble();
         this._draw();
@@ -1446,6 +2466,20 @@ function component(fx) {
       this._dashSmear = Math.max(0, this._dashSmear - dt * 1.45);
       this._armsUpT = Math.max(0, this._armsUpT - dt);
       this._panicEyesT = Math.max(0, this._panicEyesT - dt);
+      this._shiverT = Math.max(0, this._shiverT - dt);
+      this._pokeT = Math.max(0, this._pokeT - dt);
+      if (this._hopDur > 0 && this._hopT > 0) {
+        this._hopT += dt;
+        if (this._hopT >= this._hopDur) {
+          this._hopT = 0;
+          this._hopDur = 0;
+          this._hopOffset = 0;
+        } else {
+          this._hopOffset = Math.sin((this._hopT / this._hopDur) * Math.PI) * 26;
+        }
+      } else {
+        this._hopOffset = 0;
+      }
 
       // Backflip spin progression
       if (this._flipActive) {
@@ -1475,17 +2509,61 @@ function component(fx) {
         this._sleepZ = this._sleepZ.filter((z) => z.t < z.life);
       }
 
+      // Animated mood particles (cel teardrops for cry, floating hearts for love)
+      if (this._mood === 'cry') {
+        this._emoteAcc -= dt;
+        if (this._emoteAcc <= 0) {
+          this._emoteAcc = 0.22;
+          const side = this._emoteParts.length % 2 === 0 ? -1 : 1;
+          this._emoteParts.push({
+            kind: 'tear', t: 0, life: 0.78,
+            ox: side * 12, oy: -38, vx: side * rnd(26, 46), vy: rnd(-44, -22), sz: rnd(4.2, 5.6),
+          });
+        }
+      } else if (this._mood === 'love') {
+        this._emoteAcc -= dt;
+        if (this._emoteAcc <= 0) {
+          this._emoteAcc = 0.36;
+          this._emoteParts.push({
+            kind: 'heart', t: 0, life: 1.15,
+            ox: rnd(-24, 24), oy: -58, vx: rnd(-10, 10), vy: rnd(-34, -22), sz: rnd(5.2, 7.2), ph: rnd(TAU),
+          });
+        }
+      }
+      if (this._emoteParts.length) {
+        for (const pt of this._emoteParts) pt.t += dt;
+        this._emoteParts = this._emoteParts.filter((pt) => pt.t < pt.life);
+      }
+
+      if (this.autonomy && !this._adventure && !this._activity && !this._ptrDown && this._grounded
+        && this._walkTarget === null && this._mood === 'idle' && !this._bubbleOpen && this._t >= this._nextAdventureAt) {
+        this._nextAdventureAt = this._t + rnd(9, 16);
+        if (this.floating && rnd() < 0.5) {
+          const choices = ['roam', ...ENCOUNTERS.filter((kind) => kind !== this._lastEncounter)];
+          this._startAdventure(choices[Math.floor(rnd(choices.length))], true);
+        } else {
+          const choices = ACTIVITY_KINDS.filter((kind) => kind !== this._lastActivity);
+          this._startActivity(choices[Math.floor(rnd(choices.length))], true);
+        }
+      }
+      if (this._encounterAfter && this._t - this._encounterAfter.startedAt >= 0.8) this._encounterAfter = null;
+      if (this._adventure && dt > 0) this._stepAdventure(dt);
+      if (this._activity && !this._grounded) this._stopActivity();
+      if (this._activity) this._stepActivity(dt);
+
       // Autonomous living behavior (quiet, gentle, never spammy)
-      if (!this._dragging && this._grounded && this.autonomy) {
+      if (!this._adventure && !this._activity && !this._ptrDown && this._grounded && this.autonomy) {
         this._idleTime += dt;
         if (this._mood === 'idle' && this._walkTarget === null && this._t >= this._nextAutoAt) {
           if (this._idleTime > 24) {
             this.sleep(true);
+            if (this._mood === 'sleep') this._moodUntil = this._t + rnd(7, 10);
             this._nextAutoAt = this._t + 10;
           } else {
             const roll = rnd();
             if (roll < 0.62) {
-              const minX = 48, maxX = Math.max(minX, this._W - 48);
+              const minX = this._perch?.left ?? 48;
+              const maxX = this._perch?.right ?? Math.max(minX, this._W - 48);
               const span = Math.min(180, (maxX - minX) * 0.45);
               let tx = clamp(this.x + (rnd() < 0.5 ? -1 : 1) * rnd(36, Math.max(42, span)), minX, maxX);
               if (Math.abs(tx - this.x) < 28) tx = this.x > this._W * 0.5 ? minX + 20 : maxX - 20;
@@ -1504,10 +2582,9 @@ function component(fx) {
       }
 
       // Physics integration (when not actively held by pointer)
-      if (!this._dragging) {
-        const minX = 40;
-        const maxX = Math.max(minX, this._W - 40);
-        const minY = this.floating ? 74 : 20;
+      if (!this._adventure && !this._activity && !this._dragging) {
+        const minX = this._perch?.left ?? 40;
+        const maxX = this._perch?.right ?? Math.max(minX, this._W - 40);
 
         // Gentle autonomous walking
         if (this._grounded && this._walkTarget !== null && this._mood === 'idle') {
@@ -1534,8 +2611,26 @@ function component(fx) {
           this.vy += 1480 * dt;
         }
 
+        const prevY = this.y;
         this.x += this.vx * dt;
         this.y += this.vy * dt;
+
+        // Drop-to-perch onto exposed pet-surface ledges when falling in floating mode
+        if (this.floating && !this._grounded && this.vy > 0 && !this._perch) {
+          for (const s of this._visibleSurfaces()) {
+            if (!s.element) continue;
+            if (this.x >= s.left - 8 && this.x <= s.right + 8 && prevY <= s.y + 8 && this.y >= s.y) {
+              const imp = this.vy;
+              this.y = s.y;
+              this._perch = s;
+              this._grounded = true;
+              this.vy = 0;
+              this.vx *= 0.32;
+              if (imp > 130) this._onFloorImpact(imp);
+              break;
+            }
+          }
+        }
 
         // Left / right wall bounce
         if (this.x < minX) {
@@ -1591,9 +2686,24 @@ function component(fx) {
       if (this._mood === 'sleep') {
         targetLookX = 0;
         targetLookY = 0.2;
+      } else if (this._activity) {
+        targetLookX = this._activity.side * 0.92;
+        targetLookY = this._activity.kind === 'tv' ? 0.05 : 0.7;
+      } else if (this._adventure?.mouse) {
+        const mouse = this._adventure.mouse;
+        targetLookX = clamp((mouse.x - this.x) / 80, -1, 1);
+        targetLookY = this._climbPhase !== null ? -0.8 : clamp((mouse.y - this.y + 28) / 80, -1, 1);
       } else if (this._mood === 'dash') {
         targetLookX = this.facing * 1.0;
         targetLookY = -0.1;
+      } else if (this._lookOverride && this._t < this._lookOverrideUntil) {
+        const r = this.elPlay.getBoundingClientRect();
+        const dx = this._lookOverride.x - (r.left + this.x);
+        const dy = this._lookOverride.y - (r.top + this.y - 38);
+        const d = Math.hypot(dx, dy) || 1;
+        const reach = clamp(d / 90, 0, 1);
+        targetLookX = (dx / d) * reach;
+        targetLookY = (dy / d) * reach;
       } else if (this._ptrX !== null && this._ptrY !== null) {
         const r = this.elPlay.getBoundingClientRect();
         const headScreenX = r.left + this.x;
@@ -1605,7 +2715,8 @@ function component(fx) {
         targetLookX = (dx / d) * reach;
         targetLookY = (dy / d) * reach;
         // Gently turn facing toward cursor when resting idle
-        if (this._grounded && this._walkTarget === null && Math.abs(this.vx) < 12 && Math.abs(dx) > 42 && this._mood === 'idle') {
+        if (!this._adventure && this._grounded && this._walkTarget === null
+          && Math.abs(this.vx) < 12 && Math.abs(dx) > 42 && this._mood === 'idle') {
           this.facing = dx >= 0 ? 1 : -1;
         }
       }
@@ -1617,8 +2728,18 @@ function component(fx) {
       // Tail target driven by mood & motion
       if (this._mood === 'sleep') {
         this.tailS.to = Math.sin(this._t * 1.6) * 0.08;
-      } else if (this._mood === 'happy') {
-        this.tailS.to = Math.sin(this._t * 15) * 0.44;
+      } else if (this._mood === 'happy' || this._mood === 'starry' || this._mood === 'love') {
+        this.tailS.to = Math.sin(this._t * 16) * 0.46;
+      } else if (this._mood === 'shocked') {
+        this.tailS.to = 0.78 + Math.sin(this._t * 42) * 0.1;
+      } else if (this._mood === 'angry') {
+        this.tailS.to = Math.sin(this._t * 18) * 0.56;
+      } else if (this._mood === 'cry') {
+        this.tailS.to = -0.58 + Math.sin(this._t * 2.2) * 0.06;
+      } else if (this._mood === 'smug') {
+        this.tailS.to = Math.sin(this._t * 4.4) * 0.34;
+      } else if (this._mood === 'dizzy') {
+        this.tailS.to = Math.sin(this._t * 7.5) * 0.42;
       } else if (this._mood === 'surprised' || this._dragging) {
         this.tailS.to = 0.62 + Math.sin(this._t * 22) * 0.14;
       } else if (this._mood === 'dash') {
@@ -1701,7 +2822,7 @@ function component(fx) {
         this.elComboTag.style.transform = `skewX(-10deg) scale(${cs.toFixed(3)})`;
       }
 
-      // Speech bubble anchored cleanly above ears and auto-clamped inside playfield
+      // Speech bubble anchored cleanly above ears, flipping beside mascot near viewport top
       const bs = Math.max(0, this.bubbleS.x);
       if (bs < 0.015) {
         this.elBubble.style.transform = 'translate(-9999px, -9999px) scale(0)';
@@ -1709,16 +2830,28 @@ function component(fx) {
       }
       const bw = this.elBubble.offsetWidth || 110;
       const bh = this.elBubble.offsetHeight || 30;
-      const pad = 10;
-      const desiredLeft = this.x - bw * 0.5;
+      const availableWidth = this.floating ? Math.min(this._W, document.documentElement.clientWidth || this._W) : this._W;
+      const pad = 10 + Math.ceil(bw * Math.max(0, bs - 1));
       const minLeft = pad;
-      const maxLeft = Math.max(pad, this._W - bw - pad);
-      const left = clamp(desiredLeft, minLeft, maxLeft);
+      const maxLeft = Math.max(pad, availableWidth - bw - pad);
       const minTop = this.floating ? 12 : -18;
-      const top = Math.max(minTop, this.y - 84 - bh);
-      const tailPx = clamp(this.x - left, 18, Math.max(18, bw - 18));
+      const desiredTop = this.y - 84 - bh;
+      let left, top;
+
+      if (this.floating && desiredTop < minTop && availableWidth > bw + 110) {
+        const putLeft = this.x > availableWidth * 0.52;
+        this.elBubble.classList.toggle('side-left', putLeft);
+        this.elBubble.classList.toggle('side-right', !putLeft);
+        left = clamp(putLeft ? this.x - 42 - bw : this.x + 42, minLeft, maxLeft);
+        top = clamp(this.y - 46 - bh * 0.5, 10, Math.max(10, this._H - bh - 10));
+      } else {
+        this.elBubble.classList.remove('side-left', 'side-right');
+        left = clamp(this.x - bw * 0.5, minLeft, maxLeft);
+        top = Math.max(minTop, desiredTop);
+        const tailPx = clamp(this.x - left, 18, Math.max(18, bw - 18));
+        this.elBubble.style.setProperty('--tail-x', `${Math.round(tailPx)}px`);
+      }
       const tiltDeg = (1 - bs) * -9;
-      this.elBubble.style.setProperty('--tail-x', `${Math.round(tailPx)}px`);
       this.elBubble.style.transform = `translate(${Math.round(left)}px, ${Math.round(top)}px) scale(${bs.toFixed(3)}) rotate(${tiltDeg.toFixed(2)}deg)`;
     }
 
@@ -1743,12 +2876,13 @@ function component(fx) {
       }
 
       // 2. Ground contact cel-shadow directly beneath mascot (shrinks with altitude)
-      const alt = Math.max(0, this._groundY - this.y);
+      const shadowY = this._perch?.y ?? this._groundY;
+      const alt = Math.max(0, shadowY - (this.y - this._hopOffset));
       const shScale = 1 / (1 + alt / 92);
       g.save();
-      g.fillStyle = pal.soft;
+      g.fillStyle = pal.shade;
       g.beginPath();
-      g.ellipse(this.x + 3, this._groundY + 1, 22 * shScale, 5.2 * shScale, 0, 0, TAU);
+      g.ellipse(this.x + 3, shadowY + 1, 22 * shScale, 5.2 * shScale, 0, 0, TAU);
       g.fill();
       g.restore();
 
@@ -1756,8 +2890,12 @@ function component(fx) {
       this._drawScarfRibbon(g, pal);
 
       // 4. Mascot Character transform (volume-preserving squash & stretch + dash smear + backflip!)
+      const activity = this._activity;
       const breath = this._mood === 'sleep' && !fx.calm ? Math.sin(this._t * 2.3) * 0.035 : 0;
-      const walkBob = this._walkTarget !== null && this._grounded && !fx.calm ? Math.abs(Math.sin(this._walkPhase)) * 3.8 : 0;
+      const walkBob = Math.abs(this._stride()) * 3.8;
+      const shiverX = !fx.calm && (this._shiverT > 0 || this._mood === 'shocked')
+        ? Math.sin(this._t * (this._shiverT > 0 ? 48 : 32)) * (this._shiverT > 0 ? 1.8 : 0.45) : 0;
+      const dizzySway = !fx.calm && this._mood === 'dizzy' ? Math.sin(this._t * 6.5) * 0.14 : 0;
       let sy = clamp(this.sqY.x + breath, 0.58, 1.48);
       let sx = 1 / Math.sqrt(sy);
       if (this._dashSmear > 0.01) {
@@ -1766,11 +2904,13 @@ function component(fx) {
       }
 
       g.save();
-      g.translate(this.x, this.y - walkBob);
+      g.translate(this.x + shiverX, this.y - walkBob - this._hopOffset);
 
       // Rotate around torso center for smooth tilt & celebratory backflip
       const flipAng = this._flipActive ? this._flipDir * this._flipT * TAU : 0;
-      const totalRot = this.tiltS.x + flipAng;
+      const activityLean = activity && this._mood !== 'happy' && this._mood !== 'starry'
+        ? activity.side * (activity.kind === 'kibble' ? 0.11 + this._chew() * 0.08 : activity.kind === 'cook' || activity.kind === 'laptop' ? 0.07 : 0.04) : 0;
+      const totalRot = this.tiltS.x + flipAng + activityLean + dizzySway;
       if (Math.abs(totalRot) > 0.001) {
         g.translate(0, -34);
         g.rotate(totalRot);
@@ -1785,11 +2925,310 @@ function component(fx) {
       }
       g.restore();
 
-      // 5. Rising cel-outlined manga Z glyphs when sleeping
+      if (activity) {
+        this._drawActivityProp(g, pal, activity);
+      } else if (this._caughtMouseUntil > this._t) {
+        this._drawMouse(g, pal, this.x + this.facing * 23, this.y - 16, -this.facing, 0.9);
+      } else if (this._adventure?.mouse) {
+        const { mouse, age, closing } = this._adventure;
+        const hop = closing ? 0 : Math.abs(Math.sin(age * 22)) * 3;
+        this._drawMouse(g, pal, mouse.x, mouse.y - hop, mouse.facing, clamp(age * 8, 0.1, 1));
+      } else if (this._adventure?.prop) {
+        this._drawEncounterProp(g, pal, this._adventure.prop, this._adventure.age);
+      } else if (this._encounterAfter) {
+        const after = this._encounterAfter;
+        this._drawEncounterProp(g, pal, after, this._t - after.startedAt, true);
+      }
+
+      // 5. Rising cel-outlined manga Z glyphs when sleeping & expressive anime mood overlays
       if (this._mood === 'sleep') {
         this._drawSleepZs(g, pal);
       }
+      this._drawEmoteEffects(g, pal, shiverX);
 
+      g.restore();
+    }
+
+    _stride() {
+      const action = this._adventure?.step?.kind;
+      return this._grounded && !fx.calm && (this._walkTarget !== null || action === 'walk' || action === 'dash')
+        ? Math.sin(this._walkPhase) : 0;
+    }
+
+    _chew() {
+      const activity = this._activity;
+      if (activity?.kind !== 'kibble' || activity.still || activity.age < 0.85 || activity.age > 3.05) return 0;
+      return Math.max(0, Math.sin((activity.age - 0.85) * 24));
+    }
+
+    _activityPaw(g, side) {
+      const activity = this._activity;
+      if (!activity || side !== activity.side || this._mood === 'happy' || this._mood === 'starry') return false;
+      const { kind, age, still } = activity;
+      const swing = still ? 0 : Math.sin(age * 9);
+      if (kind === 'cook') g.translate(side * (22 + swing * 3), -20 - swing * 2);
+      if (kind === 'tv') g.translate(side * 20, this._mood === 'focused' ? -19 : -14);
+      if (kind === 'kibble') g.translate(side * (18 + this._chew() * 4), -10 - this._chew() * 5);
+      if (kind === 'coffee') g.translate(side * 20, -18 - (still ? 0 : Math.sin(age * 5) * 2));
+      if (kind === 'laptop') g.translate(side * (21 + (still ? 0 : Math.sin(age * 24) * 2)), -15 + (still ? 0 : Math.abs(Math.cos(age * 24)) * 3));
+      g.rotate(-side * 0.36);
+      return true;
+    }
+
+    _drawActivityProp(g, pal, { kind, age, duration, side, still }) {
+      const scale = still ? 1 : clamp(Math.min(age * 9, (duration - age) * 5), 0.02, 1);
+      const time = still ? 0 : age;
+      g.save();
+      g.translate(this.x, this.y);
+      g.scale(side, 1);
+      const center = { cook: 48, tv: 51, kibble: 38, coffee: 38, laptop: 44 }[kind] || 42;
+      g.translate(center, 0);
+      g.scale(scale, scale);
+      g.strokeStyle = pal.line;
+      g.lineWidth = 2;
+      const rounded = (x, y, w, h, r, color) => {
+        g.beginPath();
+        g.roundRect(x, y, w, h, r);
+        g.fillStyle = color;
+        g.fill();
+        g.stroke();
+      };
+      const oval = (x, y, rx, ry, color) => {
+        g.beginPath();
+        g.ellipse(x, y, rx, ry, 0, 0, TAU);
+        g.fillStyle = color;
+        g.fill();
+      };
+
+      oval(1, 0, kind === 'kibble' || kind === 'coffee' ? 17 : 22, 3, pal.shade);
+      if (kind === 'cook') {
+        rounded(-17, -9, 34, 8, 3, pal.pri);
+        rounded(6, -7, 6, 3, 1.5, AMBER);
+        rounded(-17, -24, 33, 8, 3, pal.shade);
+        rounded(-13, -27, 26, 18, 5, pal.acc);
+        rounded(-9, -21, 5, 9, 2, DEEP_PINK);
+        rounded(-14, -28, 28, 5, 2, pal.body);
+        if (time < 3.85) {
+          g.save();
+          g.translate(-10, -24);
+          g.rotate(Math.sin(time * 9) * 0.28);
+          rounded(-1, -13, 4, 17, 2, AMBER);
+          g.restore();
+        } else {
+          rounded(-4, -32, 8, 4, 2, AMBER);
+        }
+        for (let i = 0; i < 3; i++) {
+          const rise = (time * (time >= 2.35 && time < 3.85 ? 2.4 : 1.15) + i / 3) % 1;
+          const x = (i - 1) * 7 + Math.sin(rise * 5 + i) * 3;
+          const y = -32 - rise * 17;
+          g.strokeStyle = i === 1 ? pal.pri : pal.dim;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.bezierCurveTo(x - 4, y - 4, x + 3, y - 5, x + 1, y - 9);
+          g.stroke();
+        }
+      } else if (kind === 'tv') {
+        g.beginPath();
+        g.moveTo(-13, -5);
+        g.lineTo(-16, -1);
+        g.moveTo(13, -5);
+        g.lineTo(16, -1);
+        g.moveTo(-7, -45);
+        g.lineTo(-2, -37);
+        g.lineTo(6, -46);
+        g.stroke();
+        oval(-7, -45, 2, 2, pal.acc);
+        oval(6, -46, 2, 2, AMBER);
+        rounded(-20, -37, 40, 32, 6, pal.pri);
+        rounded(-16, -33, 27, 23, 4, time >= 2.55 && time < 4.1 ? DEEP_PINK : pal.line);
+        for (let i = 0; i < 3; i++) {
+          const x = -10 + (i * 7 + time * 14) % 17;
+          this._drawMiniStar(g, x, -23 + Math.sin(i * 1.8 + time * 5) * 4, i === 1 ? 4.5 : 2.7, i === 1 ? AMBER : pal.body);
+        }
+        oval(15, -27, 2, 2, AMBER);
+        oval(15, -21, 2, 2, pal.body);
+        g.save();
+        g.translate(-27, this._mood === 'focused' ? -19 : -13);
+        g.rotate(-0.28);
+        rounded(-2, -3, 11, 6, 2, pal.line);
+        oval(5, 0, 1.4, 1.4, pal.acc);
+        g.restore();
+      } else if (kind === 'coffee') {
+        // Saucer + cel-shaded coffee mug with handle + rising anime aroma curls
+        rounded(-15, -5, 30, 4, 2, pal.shade);
+        g.beginPath();
+        g.arc(10, -14, 5.5, -Math.PI * 0.45, Math.PI * 0.45);
+        g.strokeStyle = pal.line;
+        g.lineWidth = 4.6;
+        g.stroke();
+        g.strokeStyle = pal.body;
+        g.lineWidth = 2;
+        g.stroke();
+        g.strokeStyle = pal.line;
+        g.lineWidth = 2;
+        rounded(-11, -24, 21, 20, [3, 3, 7, 7], pal.body);
+        rounded(-9, -22, 17, 5, 2, '#6b3e26');
+        // Cute pink sleeve stripe on mug
+        rounded(-10.5, -15, 20, 6, 1.5, pal.acc);
+        this._drawMiniStar(g, -0.5, -12, 2.5, pal.body);
+        for (let i = 0; i < 3; i++) {
+          const rise = (time * 1.35 + i / 3) % 1;
+          const x = (i - 1) * 5.5 + Math.sin(rise * 6 + i) * 2.6;
+          const y = -27 - rise * 16;
+          g.strokeStyle = i === 1 ? AMBER : pal.pri;
+          g.lineWidth = 1.9;
+          g.beginPath();
+          g.moveTo(x, y);
+          g.bezierCurveTo(x - 3.5, y - 4, x + 3.5, y - 5, x + 0.5, y - 9);
+          g.stroke();
+        }
+      } else if (kind === 'laptop') {
+        // Cel-shaded studio laptop with glowing screen & code lines
+        rounded(-18, -5, 36, 5, 2, pal.shade);
+        rounded(-12, -29, 28, 23, 4, pal.pri);
+        const bugBeat = time >= 2.45 && time < 3.95;
+        rounded(-9, -26, 22, 17, 2.5, bugBeat ? RED : pal.line);
+        if (bugBeat) {
+          // Big exclamation bug alert!
+          g.fillStyle = pal.body;
+          g.fillRect(0.5, -23.5, 3, 7.5);
+          g.fillRect(0.5, -14, 3, 2.6);
+        } else {
+          // Scrolling bright code bars
+          const shift = Math.floor(time * 5) % 3;
+          const bars = [
+            [-6, -22, 11, GREEN],
+            [-6, -18, 15, pal.body],
+            [-6, -14, 9, AMBER],
+          ];
+          for (let i = 0; i < bars.length; i++) {
+            const [bx, by, bw, col] = bars[(i + shift) % bars.length];
+            g.fillStyle = col;
+            g.fillRect(bx, -22 + i * 4.2, bw, 2.2);
+          }
+        }
+        // Little keyboard keys strip
+        g.fillStyle = pal.body;
+        for (let kx = -14; kx <= 10; kx += 5) {
+          g.fillRect(kx, -4, 3.2, 2);
+        }
+      } else {
+        rounded(-13, -11, 26, 10, 4, pal.acc);
+        rounded(-16, -14, 32, 6, 3, pal.body);
+        const pellets = [[-10, -13], [-5, -15], [-1, -12], [3, -15], [7, -13], [11, -14]];
+        const eaten = [0.85, 1.55, 2.25].filter((bite) => time >= bite).length;
+        for (const [x, y] of pellets.slice(eaten * 2)) {
+          oval(x, y, 2.4, 2.2, pal.line);
+          oval(x, y - 0.5, 1.6, 1.4, AMBER);
+        }
+        oval(0, -4.5, 2.9, 1.7, pal.body);
+        for (const dx of [-2, 0, 2]) oval(dx, -6.5, 0.85, 0.85, pal.body);
+        const chew = this._chew();
+        if (chew > 0.1) {
+          oval(-10 - chew * 8, -16 - chew * 7, 1.7, 1.4, AMBER);
+          oval(-7 - chew * 5, -14 - chew * 10, 1.2, 1, pal.acc);
+        }
+      }
+      g.restore();
+    }
+
+    _drawEncounterProp(g, pal, prop, age, retiring = false) {
+      const scale = retiring ? clamp(1 - age / 0.8, 0, 1) : clamp(age * 8, 0.08, 1);
+      if (scale <= 0) return;
+      const { kind, x, y } = prop;
+      g.save();
+      g.translate(x, y);
+      g.scale(scale, scale);
+      g.strokeStyle = pal.line;
+      g.lineWidth = 2;
+
+      if (kind === 'star') {
+        const bob = -14 + Math.sin(age * 7) * 2;
+        this._drawMiniStar(g, 0, bob, 10, pal.line);
+        this._drawMiniStar(g, 0, bob, 8, AMBER);
+      } else if (kind === 'yarn') {
+        g.translate(0, -11);
+        g.rotate(prop.rotation);
+        g.fillStyle = pal.shade;
+        g.beginPath();
+        g.arc(0, 0, 10, 0, TAU);
+        g.fill();
+        g.stroke();
+        g.strokeStyle = pal.line;
+        g.lineWidth = 1.4;
+        g.beginPath();
+        g.moveTo(-8, -5); g.quadraticCurveTo(0, -6, 7, 6);
+        g.moveTo(-9, 0); g.quadraticCurveTo(-1, -1, 3, 9);
+        g.moveTo(-3, -9); g.quadraticCurveTo(5, -9, 10, 1);
+        g.moveTo(7, 7); g.quadraticCurveTo(16, 6, 15, 12);
+        g.stroke();
+      } else if (kind === 'butterfly') {
+        g.translate(retiring ? (14 + age * 140) * prop.facing : Math.sin(age * 5) * 12,
+          -34 + Math.sin(age * 9) * 7 - (retiring ? age * 75 : 0));
+        const flap = 0.35 + Math.abs(Math.sin(age * 23)) * 0.65;
+        g.scale(flap, 1);
+        for (const side of [-1, 1]) {
+          g.beginPath();
+          g.ellipse(side * 6, -4, 7, 5, side * 0.54, 0, TAU);
+          g.fillStyle = pal.acc; g.fill(); g.stroke();
+          g.beginPath();
+          g.ellipse(side * 4, 3, 4.5, 3, side * -0.45, 0, TAU);
+          g.fillStyle = pal.shade; g.fill(); g.stroke();
+        }
+        g.beginPath(); g.moveTo(0, -6); g.lineTo(0, 5); g.stroke();
+      } else if (kind === 'box') {
+        g.fillStyle = AMBER;
+        g.beginPath(); g.roundRect(-12, -17, 24, 16, 3); g.fill(); g.stroke();
+        g.fillStyle = pal.shade;
+        g.fillRect(5, -16, 5, 13);
+        g.save();
+        g.translate(-13, -17);
+        if (retiring) g.rotate(-0.87);
+        g.beginPath(); g.roundRect(0, -3, 26, 6, 2); g.fill(); g.stroke();
+        g.restore();
+        if (retiring) {
+          this._drawMiniStar(g, 4, -24 - age * 22, 7, pal.line);
+          this._drawMiniStar(g, 4, -24 - age * 22, 5.5, AMBER);
+        } else {
+          g.fillStyle = pal.body;
+          g.beginPath(); g.roundRect(-3, -13, 6, 7, 1); g.fill(); g.stroke();
+        }
+      }
+      g.restore();
+    }
+
+    _drawMouse(g, pal, x, y, facing, scale) {
+      g.save();
+      g.translate(x, y);
+      g.scale(facing * scale, scale);
+      g.strokeStyle = pal.line;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(-11, -5);
+      g.bezierCurveTo(-26, -1, -25, -14, -18, -13);
+      g.stroke();
+
+      const ellipse = (x, y, rx, ry, color) => {
+        g.beginPath();
+        g.ellipse(x, y, rx, ry, 0, 0, TAU);
+        g.fillStyle = color;
+        g.fill();
+        g.stroke();
+      };
+      ellipse(-5, -7, 9, 6, pal.shade);
+      ellipse(11, -17, 4, 5, pal.shade);
+      ellipse(6, -9, 11, 8, pal.body);
+      ellipse(0, -19, 5.5, 6, pal.shade);
+      g.fillStyle = pal.acc;
+      g.beginPath();
+      g.ellipse(0, -19, 2.8, 3.3, 0, 0, TAU);
+      g.fill();
+      g.fillStyle = pal.line;
+      g.beginPath();
+      g.ellipse(10, -11, 1.6, 2.1, 0, 0, TAU);
+      g.moveTo(18.4, -8);
+      g.ellipse(16, -8, 2.4, 1.7, 0, 0, TAU);
+      g.fill();
       g.restore();
     }
 
@@ -1895,7 +3334,7 @@ function component(fx) {
       g.fill();
       g.restore();
 
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.4;
       g.stroke(p);
       g.restore();
@@ -1904,13 +3343,19 @@ function component(fx) {
     // ─── Character 1: Koma-Neko (Cel-Shaded Manga Spirit-Cat) ───
     _drawNeko(g, pal) {
       const f = this.facing;
-      const walking = this._walkTarget !== null && this._grounded && !fx.calm;
-      const stride = walking ? Math.sin(this._walkPhase) : 0;
-      const isSleep = this._mood === 'sleep';
+      const climbing = this._climbPhase !== null;
+      const stride = climbing ? Math.sin(this._climbPhase) : this._stride();
+      const mood = this._mood;
+      const isSleep = mood === 'sleep';
       const isGrab = this._dragging;
-      const isHappy = this._mood === 'happy';
-      const isDash = this._mood === 'dash';
-      const isSurprised = this._mood === 'surprised' || isGrab;
+      const isHappy = mood === 'happy';
+      const isDash = mood === 'dash';
+      const isShocked = mood === 'shocked';
+      const isCry = mood === 'cry';
+      const isStarry = mood === 'starry';
+      const isLove = mood === 'love';
+      const isAngry = mood === 'angry';
+      const isSurprised = mood === 'surprised' || isGrab;
 
       // 1. Expressive spring tail (behind torso)
       this._drawNekoTail(g, pal, f, isSleep);
@@ -1923,21 +3368,21 @@ function component(fx) {
       bodyP.bezierCurveTo(20, -4, 20, -17, 14, -24);
       bodyP.closePath();
 
-      g.fillStyle = pal.card;
+      g.fillStyle = pal.body;
       g.fill(bodyP);
       // Lower-right cel shadow crescent inside torso
       g.save();
       g.clip(bodyP);
-      g.fillStyle = pal.soft;
+      g.fillStyle = pal.shade;
       g.beginPath();
       g.ellipse(8, -8, 17, 13, -0.2, 0, TAU);
       g.fill();
-      g.fillStyle = pal.card;
+      g.fillStyle = pal.body;
       g.beginPath();
       g.ellipse(-3, -15, 16, 12, 0, 0, TAU);
       g.fill();
       g.restore();
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.8;
       g.stroke(bodyP);
 
@@ -1949,38 +3394,52 @@ function component(fx) {
       for (const [fxp, fyp] of [[footL_x, footL_y], [footR_x, footR_y]]) {
         g.beginPath();
         g.ellipse(fxp, fyp, 6.2, 4.3, 0, 0, TAU);
-        g.fillStyle = pal.card;
+        g.fillStyle = pal.body;
         g.fill();
-        g.strokeStyle = pal.ink;
+        g.strokeStyle = pal.line;
         g.lineWidth = 2.6;
         g.stroke();
       }
 
-      // 4. Little side paws (raise joyfully on happy/pat/celebrate, wave on grab, tucked on sleep)
-      const armsUp = this._armsUpT > 0 || isHappy;
-      for (const side of [-1, 1]) {
-        g.save();
-        if (armsUp && !isGrab) {
-          g.translate(side * 18, -21);
-          g.rotate(side * -0.58);
-        } else if (isGrab) {
-          g.translate(side * 19, -15);
-          g.rotate(side * (0.25 + Math.sin(this._t * 20 + side) * 0.3));
-        } else if (isSleep) {
-          g.translate(side * 10, -11);
-          g.rotate(side * 0.45);
-        } else {
-          g.translate(side * 16.5, -14 + side * stride * 1.4);
-          g.rotate(side * 0.35);
+      // 4. Little side paws (when shocked & grounded, paws are drawn on cheeks in front of head!)
+      const cheekPaws = isShocked && !climbing && !isGrab;
+      const armsUp = this._armsUpT > 0 || isHappy || isStarry || isLove;
+      const poking = this._pokeT > 0;
+      if (!cheekPaws) {
+        for (const side of [-1, 1]) {
+          g.save();
+          if (climbing) {
+            g.translate(f * (24 + side * 4), -31 + side * stride * 10);
+            g.rotate(f * -0.6);
+          } else if (poking && side === f) {
+            const tap = Math.abs(Math.sin(this._t * 18)) * 5;
+            g.translate(side * 16, -6 - tap);
+            g.rotate(side * 0.72);
+          } else if (isAngry && !isGrab) {
+            g.translate(side * 17.5, -16 - Math.abs(Math.sin(this._t * 16)) * 3);
+            g.rotate(side * -0.25);
+          } else if (armsUp && !isGrab) {
+            g.translate(side * 18, -21);
+            g.rotate(side * -0.58);
+          } else if (isGrab) {
+            g.translate(side * 19, -15);
+            g.rotate(side * (0.25 + Math.sin(this._t * 20 + side) * 0.3));
+          } else if (isSleep || isCry) {
+            g.translate(side * 10.5, isCry ? -17 + Math.sin(this._t * 12) * 1.4 : -11);
+            g.rotate(side * (isCry ? -0.35 : 0.45));
+          } else if (!this._activityPaw(g, side)) {
+            g.translate(side * 16.5, -14 + side * stride * 1.4);
+            g.rotate(side * 0.35);
+          }
+          g.beginPath();
+          g.ellipse(0, 0, 5.2, 4.2, 0, 0, TAU);
+          g.fillStyle = pal.body;
+          g.fill();
+          g.strokeStyle = pal.line;
+          g.lineWidth = 2.5;
+          g.stroke();
+          g.restore();
         }
-        g.beginPath();
-        g.ellipse(0, 0, 5.2, 4.2, 0, 0, TAU);
-        g.fillStyle = pal.card;
-        g.fill();
-        g.strokeStyle = pal.ink;
-        g.lineWidth = 2.5;
-        g.stroke();
-        g.restore();
       }
 
       // 5. Articulated Spring Cat Ears (drawn behind head outline so seam is clean)
@@ -1996,23 +3455,23 @@ function component(fx) {
       headP.bezierCurveTo(-25.5, -51, -16, -61, 0, -61);
       headP.closePath();
 
-      g.fillStyle = pal.card;
+      g.fillStyle = pal.body;
       g.fill(headP);
 
       // Clipped flat cel-shadow crescent on lower-right cheek + cute periwinkle forehead markings
       g.save();
       g.clip(headP);
       // Two-tone flat cel shadow (light from top-left)
-      g.fillStyle = pal.soft;
+      g.fillStyle = pal.shade;
       g.beginPath();
       g.ellipse(10, -28, 25, 19, -0.25, 0, TAU);
       g.fill();
-      g.fillStyle = pal.card;
+      g.fillStyle = pal.body;
       g.beginPath();
       g.ellipse(-4.5, -42.5, 25.5, 20.5, -0.1, 0, TAU);
       g.fill();
 
-      // Cute subtle periwinkle manga tabby forehead stripes (centered at brow)
+      // Cute subtle periwinkle manga tabby forehead stripes (kept across all moods for maximum cuteness)
       const lx = this.lookXS.x * 3.8;
       g.fillStyle = pal.pri;
       for (const [ox, h] of [[-4.8, 7.5], [0, 9.5], [4.8, 7.5]]) {
@@ -2023,7 +3482,7 @@ function component(fx) {
       g.restore();
 
       // Crisp thick outer ink outline of head
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 3.0;
       g.stroke(headP);
 
@@ -2034,6 +3493,29 @@ function component(fx) {
 
       // 8. Bouncy Pink Scarf Collar + Shiny Swinging Bell (frames neck cleanly!)
       this._drawScarfCollar(g, pal, f);
+
+      // 9. Cute mochi paws cupped against both cheeks when shocked!
+      if (cheekPaws) {
+        for (const side of [-1, 1]) {
+          const bob = fx.calm ? 0 : Math.sin(this._t * 14 + side) * 0.8;
+          g.save();
+          g.translate(side * 16.2, -24.2 + bob);
+          g.rotate(side * -0.45);
+          g.beginPath();
+          g.ellipse(0, 0, 5.2, 4.4, 0, 0, TAU);
+          g.fillStyle = pal.body;
+          g.fill();
+          g.strokeStyle = pal.line;
+          g.lineWidth = 2.4;
+          g.stroke();
+          // Tiny pink paw pad dot
+          g.fillStyle = pal.acc;
+          g.beginPath();
+          g.arc(0, 0.4, 1.6, 0, TAU);
+          g.fill();
+          g.restore();
+        }
+      }
     }
 
     _drawNekoTail(g, pal, f, isSleep) {
@@ -2063,13 +3545,13 @@ function component(fx) {
       g.save();
       // Thick ink outer silhouette
       drawCurve();
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 10.6;
       g.stroke();
 
       // White inner tail fill
       drawCurve();
-      g.strokeStyle = pal.card;
+      g.strokeStyle = pal.body;
       g.lineWidth = 5.4;
       g.stroke();
 
@@ -2078,7 +3560,7 @@ function component(fx) {
       g.beginPath();
       g.arc(tx, ty, 3.2, 0, TAU);
       g.fill();
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.0;
       g.stroke();
       g.restore();
@@ -2096,7 +3578,7 @@ function component(fx) {
       earP.quadraticCurveTo(side * 12.5, -8, side * 9, 7);
       earP.closePath();
 
-      g.fillStyle = pal.card;
+      g.fillStyle = pal.body;
       g.fill(earP);
 
       // Inner pink ear cushion
@@ -2108,7 +3590,7 @@ function component(fx) {
       g.fillStyle = pal.acc;
       g.fill(inP);
 
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.9;
       g.stroke(earP);
       g.restore();
@@ -2118,16 +3600,29 @@ function component(fx) {
       g.save();
       g.translate(fxo, fyo);
 
-      // Cheek blush pills
+      const mood = this._mood;
+      const isShocked = mood === 'shocked';
+      const isCry = mood === 'cry';
+      const isStarry = mood === 'starry';
+      const isSmug = mood === 'smug';
+      const isAngry = mood === 'angry';
+      const isDizzy = mood === 'dizzy';
+      const isLove = mood === 'love';
+      const focused = mood === 'focused';
+      const content = mood === 'content';
+      const chew = this._chew();
+
+      // Cheek blush pills (extra rosy on happy/starry/love/shocked!)
       g.fillStyle = pal.acc;
+      const rosy = isHappy || isStarry || isLove || isShocked;
       for (const side of [-1, 1]) {
         g.beginPath();
-        g.ellipse(side * 15.8, -32.2, isHappy ? 4.8 : 3.9, isHappy ? 2.6 : 2.1, side * -0.1, 0, TAU);
+        g.ellipse(side * 15.8, -32.2, rosy ? 5.0 : 3.9, rosy ? 2.6 : 2.1, side * -0.1, 0, TAU);
         g.fill();
       }
 
       // Crisp short manga whiskers on cheeks
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 1.75;
       for (const side of [-1, 1]) {
         g.beginPath();
@@ -2139,7 +3634,8 @@ function component(fx) {
       }
 
       // Eyes
-      const blinking = this._blinkT > 0 && !isHappy && !isSurprised && !isSleep;
+      const specialEyes = isHappy || isSurprised || isSleep || isShocked || isCry || isStarry || isSmug || isAngry || isDizzy || isLove;
+      const blinking = this._blinkT > 0 && !specialEyes;
       const eyeY = -39.5;
       const eyeGap = 10.2;
 
@@ -2147,29 +3643,185 @@ function component(fx) {
         const ex = side * eyeGap;
         if (isHappy) {
           // Joyful arched ^ ^ anime happy eyes
-          g.strokeStyle = pal.ink;
+          g.strokeStyle = pal.line;
           g.lineWidth = 3.1;
           g.beginPath();
           g.arc(ex, eyeY + 2.5, 5.2, Math.PI * 1.14, Math.PI * 1.86);
           g.stroke();
-        } else if (isSleep) {
+        } else if (isSleep || content) {
           // Peaceful sleeping curved - - eyes
-          g.strokeStyle = pal.ink;
+          g.strokeStyle = pal.line;
           g.lineWidth = 2.6;
           g.beginPath();
-          g.arc(ex, eyeY - 1.5, 4.8, Math.PI * 0.16, Math.PI * 0.84);
+          g.arc(ex, eyeY - (content ? 3 : 1.5), 4.8, Math.PI * 0.16, Math.PI * 0.84);
           g.stroke();
         } else if (blinking) {
           // Crisp blink line
-          g.strokeStyle = pal.ink;
+          g.strokeStyle = pal.line;
           g.lineWidth = 2.8;
           g.beginPath();
           g.moveTo(ex - 4.8, eyeY + 0.5);
           g.quadraticCurveTo(ex, eyeY + 2.5, ex + 4.8, eyeY + 0.5);
           g.stroke();
+        } else if (isShocked) {
+          // Cute chibi wide-eyed shocked anime eyes (sparkling plump iris + worried cute brows!)
+          const jx = fx.calm ? 0 : Math.sin(this._t * 28 + side) * 0.35;
+          const jy = fx.calm ? 0 : Math.cos(this._t * 24 + side) * 0.3;
+          // Crisp wide white eye base
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.ellipse(ex, eyeY, 5.4, 6.1, 0, 0, TAU);
+          g.fill();
+          g.strokeStyle = pal.line;
+          g.lineWidth = 2.4;
+          g.stroke();
+          // Plump sparkling indigo iris (bright & cute, not pinpoint!)
+          g.fillStyle = pal.line;
+          g.beginPath();
+          g.ellipse(ex + jx, eyeY + 0.3 + jy, 3.3, 3.9, 0, 0, TAU);
+          g.fill();
+          // Soft periwinkle lower eye shimmer
+          g.fillStyle = pal.pri;
+          g.beginPath();
+          g.ellipse(ex + jx, eyeY + 2.2 + jy, 2.0, 1.2, 0, 0, TAU);
+          g.fill();
+          // Twin sparkling anime specular glints
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.arc(ex - 1.1 + jx * 0.5, eyeY - 1.2 + jy * 0.5, 1.5, 0, TAU);
+          g.arc(ex + 1.2 + jx * 0.5, eyeY + 1.3 + jy * 0.5, 0.75, 0, TAU);
+          g.fill();
+          // Cute little worried upturned anime brows (╭  ╮)
+          g.strokeStyle = pal.line;
+          g.lineWidth = 2.0;
+          g.beginPath();
+          g.moveTo(ex - side * 3.6, eyeY - 8.8);
+          g.quadraticCurveTo(ex, eyeY - 10.2, ex + side * 3.4, eyeY - 7.6);
+          g.stroke();
+        } else if (isCry) {
+          // Overflowing shimmering watery anime puppy eyes!
+          g.fillStyle = pal.line;
+          g.beginPath();
+          g.ellipse(ex, eyeY + 0.4, 4.9, 5.8, 0, 0, TAU);
+          g.fill();
+          // Luminous sky-blue tear pool at bottom of iris
+          g.fillStyle = SKY;
+          g.beginPath();
+          g.ellipse(ex, eyeY + 3.0, 3.6, 2.3, 0, 0, TAU);
+          g.fill();
+          // Giant shimmering watery speculars
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.arc(ex - 1.6, eyeY - 1.6, 2.2, 0, TAU);
+          g.arc(ex + 1.9, eyeY + 1.8, 1.25, 0, TAU);
+          g.fill();
+          // Wavy tear puddle rim beneath eye
+          g.strokeStyle = SKY;
+          g.lineWidth = 2.1;
+          g.beginPath();
+          g.arc(ex, eyeY + 2.8, 4.6, Math.PI * 0.14, Math.PI * 0.86);
+          g.stroke();
+          // Worried upturned sad brows (/ \)
+          g.strokeStyle = pal.line;
+          g.lineWidth = 2.1;
+          g.beginPath();
+          g.moveTo(ex - side * 4.2, eyeY - 8.4);
+          g.lineTo(ex + side * 4.6, eyeY - 6.0);
+          g.stroke();
+        } else if (isStarry) {
+          // Sparkling golden 4-point star eyes!
+          g.fillStyle = pal.line;
+          g.beginPath();
+          g.ellipse(ex, eyeY, 5.1, 6.2, 0, 0, TAU);
+          g.fill();
+          const pulse = fx.calm ? 1 : 1 + Math.sin(this._t * 14 + side) * 0.1;
+          this._drawMiniStar(g, ex, eyeY - 0.3, 5.2 * pulse, AMBER);
+          this._drawMiniStar(g, ex, eyeY - 0.3, 3.1 * pulse, pal.body);
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.arc(ex + 2.2, eyeY + 2.5, 1.0, 0, TAU);
+          g.fill();
+        } else if (isLove) {
+          // Heart-shaped pink anime eyes!
+          g.fillStyle = pal.line;
+          g.beginPath();
+          g.ellipse(ex, eyeY, 5.0, 6.0, 0, 0, TAU);
+          g.fill();
+          const beat = fx.calm ? 1 : 1 + Math.sin(this._t * 12) * 0.1;
+          this._drawMiniHeart(g, ex, eyeY + 0.5, 4.1 * beat, pal.acc);
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.arc(ex - 1.5, eyeY - 1.8, 1.35, 0, TAU);
+          g.fill();
+        } else if (isSmug) {
+          // Cool half-lidded confident anime eyes
+          const px = clamp(this.lookXS.x * 1.4, -1.6, 1.6);
+          g.save();
+          g.beginPath();
+          g.rect(ex - 6, eyeY - 1.2, 12, 9);
+          g.clip();
+          g.fillStyle = pal.line;
+          g.beginPath();
+          g.ellipse(ex + px, eyeY, 4.5, 5.4, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = pal.pri;
+          g.beginPath();
+          g.ellipse(ex + px, eyeY + 2.3, 2.7, 1.6, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.arc(ex - 1.2 + px * 0.5, eyeY + 0.3, 1.35, 0, TAU);
+          g.fill();
+          g.restore();
+          // Crisp flat half-lid line
+          g.strokeStyle = pal.line;
+          g.lineWidth = 2.8;
+          g.beginPath();
+          g.moveTo(ex - 5.4, eyeY - 1.2);
+          g.lineTo(ex + 5.4, eyeY - 1.2);
+          g.stroke();
+        } else if (isAngry) {
+          // Intense narrowed angry eyes with crimson spark + sharp \ / brows
+          g.fillStyle = pal.line;
+          g.beginPath();
+          g.ellipse(ex, eyeY + 0.8, 4.3, 4.4, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = RED;
+          g.beginPath();
+          g.ellipse(ex, eyeY + 2.4, 2.4, 1.4, 0, 0, TAU);
+          g.fill();
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.arc(ex - 1.3, eyeY - 0.5, 1.35, 0, TAU);
+          g.fill();
+          g.strokeStyle = pal.line;
+          g.lineWidth = 2.9;
+          g.beginPath();
+          g.moveTo(ex + side * 5.6, eyeY - 7.8);
+          g.lineTo(ex - side * 4.8, eyeY - 3.6);
+          g.stroke();
+        } else if (isDizzy) {
+          // Spinning comic @ @ spiral eyes
+          const rot = fx.calm ? 0 : this._t * 8.5 * side;
+          g.save();
+          g.translate(ex, eyeY);
+          g.rotate(rot);
+          g.strokeStyle = pal.line;
+          g.lineWidth = 2.2;
+          g.beginPath();
+          for (let i = 0; i <= 26; i++) {
+            const a = i * 0.48;
+            const r = i * 0.21;
+            const sx = Math.cos(a) * r;
+            const sy = Math.sin(a) * r;
+            if (i === 0) g.moveTo(sx, sy);
+            else g.lineTo(sx, sy);
+          }
+          g.stroke();
+          g.restore();
         } else if (isSurprised && this._panicEyesT > 0) {
           // Comic > < squint eyes when tossed fast!
-          g.strokeStyle = pal.ink;
+          g.strokeStyle = pal.line;
           g.lineWidth = 2.9;
           g.beginPath();
           if (side < 0) {
@@ -2184,14 +3836,14 @@ function component(fx) {
           g.stroke();
         } else if (isSurprised) {
           // Wide comic O O eyes with tiny startled ink pupils
-          g.fillStyle = pal.card;
+          g.fillStyle = pal.body;
           g.beginPath();
           g.ellipse(ex, eyeY, 5.3, 6.2, 0, 0, TAU);
           g.fill();
-          g.strokeStyle = pal.ink;
+          g.strokeStyle = pal.line;
           g.lineWidth = 2.6;
           g.stroke();
-          g.fillStyle = pal.ink;
+          g.fillStyle = pal.line;
           g.beginPath();
           g.arc(ex + this.lookXS.x * 1.5, eyeY + this.lookYS.x * 1.5, 1.9, 0, TAU);
           g.fill();
@@ -2201,22 +3853,22 @@ function component(fx) {
           const py = clamp(this.lookYS.x * 1.2, -1.6, 1.6);
 
           // Main deep-ink iris oval
-          g.fillStyle = pal.ink;
+          g.fillStyle = pal.line;
           g.beginPath();
-          g.ellipse(ex, eyeY, 4.4, isDash ? 5.2 : 5.8, 0, 0, TAU);
+          g.ellipse(ex + (focused ? px : 0), eyeY, 4.4, isDash || focused ? 5.2 : 5.8, 0, 0, TAU);
           g.fill();
 
           // Flat periwinkle lower iris reflection crescent
           g.fillStyle = isDash ? pal.acc : pal.pri;
           g.beginPath();
-          g.ellipse(ex + px * 0.3, eyeY + 2.3, 2.7, 1.7, 0, 0, TAU);
+          g.ellipse(ex + px * (focused ? 1 : 0.3), eyeY + 2.3, 2.7, 1.7, 0, 0, TAU);
           g.fill();
 
           if (isDash) {
             // Crisp 4-pointed star glint inside determined dash eyes!
-            this._drawMiniStar(g, ex + px * 0.4, eyeY - 0.6, 3.3, pal.card);
+            this._drawMiniStar(g, ex + px * 0.4, eyeY - 0.6, 3.3, pal.body);
             // Fierce slanted shonen anime brow (\ /) — outer end higher, inner end lower!
-            g.strokeStyle = pal.ink;
+            g.strokeStyle = pal.line;
             g.lineWidth = 2.5;
             g.beginPath();
             g.moveTo(ex + side * 5.2, eyeY - 8.2);
@@ -2224,10 +3876,18 @@ function component(fx) {
             g.stroke();
           } else {
             // Large upper-left specular glint + pinpoint lower-right glint
-            g.fillStyle = pal.card;
+            g.fillStyle = pal.body;
             g.beginPath();
             g.arc(ex - 1.3 + px * 0.45, eyeY - 2.1 + py * 0.45, 1.85, 0, TAU);
             g.fill();
+            if (focused) {
+              g.strokeStyle = pal.line;
+              g.lineWidth = 1.8;
+              g.beginPath();
+              g.moveTo(ex + side * 4, eyeY - 8);
+              g.lineTo(ex - side * 2.5, eyeY - 7);
+              g.stroke();
+            }
             g.beginPath();
             g.arc(ex + 1.5 + px * 0.35, eyeY + 1.5 + py * 0.35, 0.85, 0, TAU);
             g.fill();
@@ -2244,9 +3904,9 @@ function component(fx) {
         g.fill();
       }
 
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.1;
-      if (isHappy) {
+      if (isHappy || isStarry || isLove) {
         // Joyful open anime cat D-smile with pink tongue
         g.beginPath();
         g.moveTo(-4.6, my);
@@ -2255,9 +3915,52 @@ function component(fx) {
         g.stroke();
         g.fillStyle = pal.acc;
         g.beginPath();
-        g.arc(0, my + 0.6, 3.2, 0, Math.PI);
+        g.arc(0, my + 0.6, isStarry ? 3.8 : 3.2, 0, Math.PI);
         g.closePath();
         g.fill();
+        g.stroke();
+      } else if (isShocked) {
+        // Cute plump rounded anime cat 'o' gasp mouth!
+        g.fillStyle = pal.acc;
+        g.beginPath();
+        g.ellipse(0, my + 2.1, 3.4, 3.9, 0, 0, TAU);
+        g.fill();
+        g.stroke();
+        // Tiny cute tongue sheen at bottom of gasp mouth
+        g.fillStyle = '#ff98c8';
+        g.beginPath();
+        g.ellipse(0, my + 3.6, 1.9, 1.2, 0, 0, TAU);
+        g.fill();
+      } else if (isCry) {
+        // Pitiful wobbly downturned mouth
+        const wobY = fx.calm ? 0 : Math.sin(this._t * 22) * 0.5;
+        g.beginPath();
+        g.moveTo(-4.4, my + 3.0 + wobY);
+        g.quadraticCurveTo(0, my - 1.2 - wobY, 4.4, my + 3.0 + wobY);
+        g.stroke();
+      } else if (isAngry) {
+        // Puffed shouting triangle cat mouth
+        g.fillStyle = RED;
+        g.beginPath();
+        g.moveTo(-4.2, my + 3.6);
+        g.lineTo(0, my - 1.2);
+        g.lineTo(4.2, my + 3.6);
+        g.closePath();
+        g.fill();
+        g.stroke();
+      } else if (isSmug) {
+        // Cheeky asymmetrical cat smirk
+        g.beginPath();
+        g.moveTo(-4.6, my + 0.6);
+        g.quadraticCurveTo(-1.8, my + 2.8, 0.4, my + 0.5);
+        g.quadraticCurveTo(2.8, my + 2.5, 5.4, my - 1.4);
+        g.stroke();
+      } else if (isDizzy) {
+        // Wobbly wavy mouth
+        g.beginPath();
+        g.moveTo(-5, my + 1.4);
+        g.quadraticCurveTo(-2.5, my - 1.2, 0, my + 1.4);
+        g.quadraticCurveTo(2.5, my + 4.0, 5, my + 1.4);
         g.stroke();
       } else if (isSurprised) {
         // Startled little 'o' mouth
@@ -2270,6 +3973,10 @@ function component(fx) {
         // Cozy tiny curved mouth
         g.beginPath();
         g.arc(0, my + 1, 2.2, 0.15 * Math.PI, 0.85 * Math.PI);
+        g.stroke();
+      } else if (content) {
+        g.beginPath();
+        g.ellipse(0, my + 1, 2.4 + chew * 1.25, 0.9 + chew * 1.4, 0, 0, TAU);
         g.stroke();
       } else {
         // Classic anime cat ω ("w") mouth!
@@ -2303,7 +4010,7 @@ function component(fx) {
       g.fillRect(-20, -17, 40, 10);
       g.restore();
 
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.5;
       g.stroke(colP);
 
@@ -2315,7 +4022,7 @@ function component(fx) {
       g.arc(0, 3.8, 4.8, 0, TAU);
       g.fillStyle = AMBER;
       g.fill();
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.2;
       g.stroke();
 
@@ -2325,7 +4032,7 @@ function component(fx) {
       g.lineTo(2.2, 5.4);
       g.lineWidth = 1.6;
       g.stroke();
-      g.fillStyle = pal.card;
+      g.fillStyle = pal.body;
       g.beginPath();
       g.arc(-1.6, 2.2, 1.35, 0, TAU);
       g.fill();
@@ -2335,12 +4042,17 @@ function component(fx) {
     // ─── Character 2: Koma-Mecha (Cel-Shaded Visor-Cat Unit) ───
     _drawMecha(g, pal) {
       const f = this.facing;
-      const walking = this._walkTarget !== null && this._grounded && !fx.calm;
-      const stride = walking ? Math.sin(this._walkPhase) : 0;
+      const climbing = this._climbPhase !== null;
+      const stride = climbing ? Math.sin(this._climbPhase) : this._stride();
       const isSleep = this._mood === 'sleep';
       const isGrab = this._dragging;
       const isHappy = this._mood === 'happy';
       const isDash = this._mood === 'dash';
+      const isShocked = this._mood === 'shocked';
+      const isCry = this._mood === 'cry';
+      const isStarry = this._mood === 'starry';
+      const isLove = this._mood === 'love';
+      const isAngry = this._mood === 'angry';
       const isSurprised = this._mood === 'surprised' || isGrab;
 
       // 1. Segmented Mecha Lightning-Plug Tail (behind chassis)
@@ -2349,33 +4061,33 @@ function component(fx) {
       // 2. Compact Armored Mecha Chassis Torso
       const torsoP = new Path2D();
       torsoP.roundRect(-16, -24, 32, 21, [6, 6, 9, 9]);
-      g.fillStyle = pal.card;
+      g.fillStyle = pal.body;
       g.fill(torsoP);
       g.save();
       g.clip(torsoP);
-      g.fillStyle = pal.soft;
+      g.fillStyle = pal.shade;
       g.fillRect(4, -25, 16, 24);
       // Periwinkle chest armor plate
       g.fillStyle = pal.pri;
       g.beginPath();
       g.roundRect(-11, -18, 22, 11, 4);
       g.fill();
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.0;
       g.stroke();
-      // Pink triangular core reactor emblem
-      g.fillStyle = pal.acc;
+      // Core reactor emblem (shifts color for angry/shocked)
+      g.fillStyle = isAngry ? RED : isShocked ? SKY : pal.acc;
       g.beginPath();
       g.moveTo(0, -15.5);
       g.lineTo(4.2, -9.8);
       g.lineTo(-4.2, -9.8);
       g.closePath();
       g.fill();
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 1.6;
       g.stroke();
       g.restore();
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.8;
       g.stroke(torsoP);
 
@@ -2387,30 +4099,48 @@ function component(fx) {
         g.roundRect(bx - 6.5, by - 4, 13, 8, [3, 3, 4, 4]);
         g.fillStyle = pal.pri;
         g.fill();
-        g.strokeStyle = pal.ink;
+        g.strokeStyle = pal.line;
         g.lineWidth = 2.5;
         g.stroke();
       }
 
       // 4. Articulated Mecha Arm Pods
-      const armsUp = this._armsUpT > 0 || isHappy;
+      const armsUp = this._armsUpT > 0 || isHappy || isStarry || isLove;
+      const pokeSide = this._pokeT > 0 ? f : 0;
       for (const side of [-1, 1]) {
         g.save();
-        if (armsUp && !isGrab) {
+        if (climbing) {
+          g.translate(f * (24 + side * 4), -31 + side * stride * 10);
+          g.rotate(f * -0.6);
+        } else if (pokeSide === side) {
+          const jab = Math.sin(this._t * 28) * 3.5;
+          g.translate(side * (23 + jab), -21);
+          g.rotate(side * -0.18);
+        } else if (isShocked) {
+          // Arms clamped up near helmet sides in alarm!
+          g.translate(side * 19.5, -24 + Math.sin(this._t * 40 + side) * 1.3);
+          g.rotate(side * -0.95);
+        } else if (isCry) {
+          g.translate(side * 14, -22 + Math.sin(this._t * 14 + side) * 1.5);
+          g.rotate(side * -1.05);
+        } else if (isAngry) {
+          g.translate(side * 19.5, -18 - Math.abs(Math.sin(this._t * 18)) * 3.5);
+          g.rotate(side * -0.5);
+        } else if (armsUp && !isGrab) {
           g.translate(side * 19, -21);
           g.rotate(side * -0.65);
         } else if (isGrab) {
           g.translate(side * 20, -15);
           g.rotate(side * (0.2 + Math.sin(this._t * 20 + side) * 0.35));
-        } else {
+        } else if (!this._activityPaw(g, side)) {
           g.translate(side * 18.5, -14 + side * stride * 1.4);
           g.rotate(side * 0.25);
         }
         g.beginPath();
         g.roundRect(-5, -4, 10, 8, 4);
-        g.fillStyle = pal.card;
+        g.fillStyle = pal.body;
         g.fill();
-        g.strokeStyle = pal.ink;
+        g.strokeStyle = pal.line;
         g.lineWidth = 2.5;
         g.stroke();
         g.restore();
@@ -2424,17 +4154,17 @@ function component(fx) {
       // 6. Chamfered Rounded-Cube Mecha Helmet
       const helmP = new Path2D();
       helmP.roundRect(-26, -60, 52, 39, [16, 16, 14, 14]);
-      g.fillStyle = pal.card;
+      g.fillStyle = pal.body;
       g.fill(helmP);
 
       g.save();
       g.clip(helmP);
       // Crisp cel shadow along right & lower edge
-      g.fillStyle = pal.soft;
+      g.fillStyle = pal.shade;
       g.fillRect(15, -62, 16, 44);
       g.fillRect(-28, -28, 56, 10);
       // Forehead periwinkle V-crest fin
-      g.fillStyle = pal.pri;
+      g.fillStyle = isAngry ? RED : pal.pri;
       g.beginPath();
       g.moveTo(-7, -61);
       g.lineTo(7, -61);
@@ -2442,12 +4172,12 @@ function component(fx) {
       g.lineTo(-3.5, -53.5);
       g.closePath();
       g.fill();
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.0;
       g.stroke();
       g.restore();
 
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 3.0;
       g.stroke(helmP);
 
@@ -2462,21 +4192,22 @@ function component(fx) {
 
     _drawMechaAntenna(g, pal) {
       const sway = clamp(this.earLS.x * 0.6 - this.vx * 0.0005, -0.45, 0.45);
+      const alertCol = this._mood === 'angry' ? RED : this._mood === 'shocked' ? SKY : this._mood === 'starry' ? AMBER : pal.acc;
       g.save();
       g.translate(0, -60);
       g.rotate(sway);
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.8;
       g.beginPath();
       g.moveTo(0, 0);
       g.lineTo(0, -11);
       g.stroke();
-      g.fillStyle = pal.acc;
+      g.fillStyle = alertCol;
       g.beginPath();
       g.arc(0, -13.5, 4.0, 0, TAU);
       g.fill();
       g.stroke();
-      g.fillStyle = pal.card;
+      g.fillStyle = pal.body;
       g.beginPath();
       g.arc(-1.2, -14.7, 1.2, 0, TAU);
       g.fill();
@@ -2506,7 +4237,7 @@ function component(fx) {
       g.closePath();
       g.fill();
 
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.7;
       g.stroke(p);
       g.restore();
@@ -2519,7 +4250,7 @@ function component(fx) {
       const tx = bx - f * (21 - wag * 12), ty = isSleep ? by + 7 : by - 25 + wag * 5;
 
       g.save();
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 4.2;
       g.beginPath();
       g.moveTo(bx, by);
@@ -2538,7 +4269,7 @@ function component(fx) {
       tip.closePath();
       g.fillStyle = pal.acc;
       g.fill(tip);
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.2;
       g.stroke(tip);
       g.restore();
@@ -2548,7 +4279,7 @@ function component(fx) {
       // Dark rounded visor faceplate
       const visP = new Path2D();
       visP.roundRect(-20.5, -51, 41, 23, 10);
-      g.fillStyle = pal.ink;
+      g.fillStyle = pal.line;
       g.fill(visP);
 
       // Crisp flat two-tone cel reflection slash on top-left corner of visor (zero alpha!)
@@ -2565,7 +4296,17 @@ function component(fx) {
 
       // LED anime eyes & expression inside visor
       g.translate(fxo, fyo);
-      const blinking = this._blinkT > 0 && !isHappy && !isSurprised && !isSleep;
+      const isShocked = this._mood === 'shocked';
+      const isCry = this._mood === 'cry';
+      const isStarry = this._mood === 'starry';
+      const isSmug = this._mood === 'smug';
+      const isAngry = this._mood === 'angry';
+      const isDizzy = this._mood === 'dizzy';
+      const isLove = this._mood === 'love';
+      const focused = this._mood === 'focused';
+      const content = this._mood === 'content';
+      const blinking = this._blinkT > 0 && !isHappy && !isSurprised && !isSleep
+        && !isShocked && !isCry && !isStarry && !isDizzy && !isLove;
       const ey = -39.5;
       const gap = 9.8;
 
@@ -2577,20 +4318,99 @@ function component(fx) {
           g.beginPath();
           g.arc(ex, ey + 2.5, 4.8, Math.PI * 1.15, Math.PI * 1.85);
           g.stroke();
-        } else if (isSleep) {
-          g.strokeStyle = pal.soft;
+        } else if (isSleep || content) {
+          g.strokeStyle = content ? GREEN : pal.shade;
           g.lineWidth = 2.6;
           g.beginPath();
           g.moveTo(ex - 4.2, ey + 1);
-          g.lineTo(ex + 4.2, ey + 1);
+          g.quadraticCurveTo(ex, ey + (content ? 4 : 1), ex + 4.2, ey + 1);
           g.stroke();
         } else if (blinking) {
-          g.strokeStyle = pal.card;
+          g.strokeStyle = pal.body;
           g.lineWidth = 2.6;
           g.beginPath();
           g.moveTo(ex - 4.5, ey);
           g.lineTo(ex + 4.5, ey);
           g.stroke();
+        } else if (isShocked) {
+          // Cute wide-eyed glowing LED rings with sparkling center glint
+          const pulse = fx.calm ? 0 : Math.sin(this._t * 16 + side) * 0.28;
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.arc(ex, ey, 5.0 + pulse, 0, TAU);
+          g.fill();
+          g.fillStyle = SKY;
+          g.beginPath();
+          g.arc(ex, ey + 0.4, 2.9, 0, TAU);
+          g.fill();
+          g.fillStyle = pal.body;
+          g.beginPath();
+          g.arc(ex - 1.1, ey - 1.1, 1.3, 0, TAU);
+          g.fill();
+        } else if (isCry) {
+          // Comic T-T waterfall LED bars
+          g.fillStyle = SKY;
+          g.fillRect(ex - 2.3, ey - 1, 4.6, 12);
+          g.strokeStyle = pal.body;
+          g.lineWidth = 2.7;
+          g.beginPath();
+          g.moveTo(ex - 5, ey - 1.5);
+          g.lineTo(ex + 5, ey - 1.5);
+          g.stroke();
+        } else if (isStarry) {
+          // Giant twinkling amber star LEDs
+          const sc = fx.calm ? 1 : 1 + Math.sin(this._t * 14 + side) * 0.14;
+          this._drawMiniStar(g, ex, ey, 6.2 * sc, AMBER);
+          this._drawMiniStar(g, ex, ey, 3.0 * sc, pal.body);
+        } else if (isLove) {
+          // Pulsing neon pink heart LEDs
+          const beat = fx.calm ? 1 : 1 + Math.sin(this._t * 12) * 0.12;
+          this._drawMiniHeart(g, ex, ey + 0.4, 4.8 * beat, pal.acc);
+        } else if (isSmug) {
+          // Cool half-lidded mint LED eyes
+          g.fillStyle = GREEN;
+          g.beginPath();
+          g.roundRect(ex - 4.5, ey - 0.5, 9, 4.8, [1, 1, 4, 4]);
+          g.fill();
+          g.strokeStyle = pal.body;
+          g.lineWidth = 2.4;
+          g.beginPath();
+          g.moveTo(ex - 5.2, ey - 1.2);
+          g.lineTo(ex + 5.2, ey - 1.2);
+          g.stroke();
+        } else if (isAngry) {
+          // Blazing crimson slanted \ / laser eyes
+          g.fillStyle = RED;
+          g.beginPath();
+          g.moveTo(ex + side * 5.4, ey - 4.4);
+          g.lineTo(ex - side * 4.8, ey - 0.6);
+          g.lineTo(ex - side * 4.2, ey + 4.0);
+          g.lineTo(ex + side * 4.6, ey + 2.8);
+          g.closePath();
+          g.fill();
+          g.fillStyle = AMBER;
+          g.beginPath();
+          g.arc(ex, ey + 0.5, 1.5, 0, TAU);
+          g.fill();
+        } else if (isDizzy) {
+          // Spinning spiral LEDs
+          const rot = fx.calm ? 0 : this._t * 8.5 * side;
+          g.save();
+          g.translate(ex, ey);
+          g.rotate(rot);
+          g.strokeStyle = AMBER;
+          g.lineWidth = 2.0;
+          g.beginPath();
+          for (let i = 0; i <= 22; i++) {
+            const a = i * 0.52;
+            const r = i * 0.22;
+            const sx = Math.cos(a) * r;
+            const sy = Math.sin(a) * r;
+            if (i === 0) g.moveTo(sx, sy);
+            else g.lineTo(sx, sy);
+          }
+          g.stroke();
+          g.restore();
         } else if (isSurprised) {
           g.strokeStyle = AMBER;
           g.lineWidth = 2.8;
@@ -2607,40 +4427,60 @@ function component(fx) {
           g.lineTo(ex - side * 4.5, ey + 2.8);
           g.closePath();
           g.fill();
-          this._drawMiniStar(g, ex, ey, 2.8, pal.card);
+          this._drawMiniStar(g, ex, ey, 2.8, pal.body);
         } else {
           // Bright glowing white + mint/periwinkle LED ovals
-          g.fillStyle = pal.card;
+          g.fillStyle = pal.body;
           g.beginPath();
-          g.roundRect(ex - 3.6, ey - 5.2, 7.2, 10.4, 3.6);
+          g.roundRect(ex - 3.6, ey - (focused ? 3.7 : 5.2), 7.2, focused ? 7.8 : 10.4, 3.6);
           g.fill();
-          g.fillStyle = GREEN;
+          g.fillStyle = focused ? AMBER : GREEN;
           g.beginPath();
           g.roundRect(ex - 2.6, ey + 1.2, 5.2, 3.0, 1.5);
           g.fill();
         }
       }
 
-      // LED blush bars + mini digital cat smile
-      if (isHappy) {
+      // LED blush bars + mini digital cat mouth
+      if (isHappy || isStarry || isLove || isShocked) {
         g.fillStyle = pal.acc;
         g.fillRect(-17.5, -34, 4.5, 2.2);
         g.fillRect(13, -34, 4.5, 2.2);
       }
       if (!isSleep) {
-        g.strokeStyle = isDash ? pal.acc : pal.card;
+        g.strokeStyle = isAngry ? RED : isCry ? SKY : isShocked || isDash ? pal.acc : pal.body;
         g.lineWidth = 2.0;
         g.beginPath();
-        g.moveTo(-3.8, -32.2);
-        g.lineTo(-1.5, -30.5);
-        g.lineTo(0, -32.0);
-        g.lineTo(1.5, -30.5);
-        g.lineTo(3.8, -32.2);
+        if (isShocked) {
+          // Cute tiny rounded LED 'o' gasp mouth
+          g.ellipse(0, -31.8, 2.5, 2.9, 0, 0, TAU);
+        } else if (isCry) {
+          g.moveTo(-3.8, -30.5);
+          g.quadraticCurveTo(0, -33.8, 3.8, -30.5);
+        } else if (isAngry) {
+          g.moveTo(-4.0, -30.4);
+          g.lineTo(0, -33.4);
+          g.lineTo(4.0, -30.4);
+          g.closePath();
+        } else if (isSmug) {
+          g.moveTo(-3.6, -31.4);
+          g.quadraticCurveTo(0.8, -29.8, 4.6, -33.2);
+        } else if (isDizzy) {
+          g.moveTo(-4.4, -31.6);
+          g.quadraticCurveTo(-2.2, -33.6, 0, -31.6);
+          g.quadraticCurveTo(2.2, -29.6, 4.4, -31.6);
+        } else {
+          g.moveTo(-3.8, -32.2);
+          g.lineTo(-1.5, -30.5 + this._chew());
+          g.lineTo(0, -32.0);
+          g.lineTo(1.5, -30.5 + this._chew());
+          g.lineTo(3.8, -32.2);
+        }
         g.stroke();
       }
       g.restore();
 
-      g.strokeStyle = pal.ink;
+      g.strokeStyle = pal.line;
       g.lineWidth = 2.4;
       g.stroke(visP);
     }
@@ -2656,6 +4496,147 @@ function component(fx) {
       g.quadraticCurveTo(x - q, y - q, x, y - r);
       g.closePath();
       g.fill();
+    }
+
+    _drawMiniHeart(g, x, y, r, col) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.moveTo(x, y + r * 0.85);
+      g.bezierCurveTo(x - r * 1.15, y + r * 0.1, x - r * 1.1, y - r * 0.95, x, y - r * 0.25);
+      g.bezierCurveTo(x + r * 1.1, y - r * 0.95, x + r * 1.15, y + r * 0.1, x, y + r * 0.85);
+      g.closePath();
+      g.fill();
+    }
+
+    _drawEmoteEffects(g, pal, shiverX) {
+      const bx = this.x + shiverX;
+      const by = this.y - this._hopOffset;
+
+      // 1. Cute shocked cel sweatdrop + playful bouncing pink '!' badge
+      if (this._mood === 'shocked') {
+        const dropSlide = fx.calm ? 0 : (this._t * 10) % 7;
+        const sx = bx + 26;
+        const sy = by - 54 + dropSlide;
+        const drop = new Path2D();
+        drop.moveTo(sx, sy - 6.2);
+        drop.quadraticCurveTo(sx + 5.0, sy + 1.2, sx, sy + 5.4);
+        drop.quadraticCurveTo(sx - 5.0, sy + 1.2, sx, sy - 6.2);
+        drop.closePath();
+        g.fillStyle = SKY;
+        g.fill(drop);
+        g.strokeStyle = pal.line;
+        g.lineWidth = 2.0;
+        g.stroke(drop);
+        g.fillStyle = pal.body;
+        g.beginPath();
+        g.arc(sx - 1.3, sy + 0.6, 1.25, 0, TAU);
+        g.fill();
+
+        // Playful cel-outlined pink '!' floating beside left ear
+        const pop = fx.calm ? 1 : 0.94 + Math.sin(this._t * 12) * 0.08;
+        g.save();
+        g.translate(bx - 27, by - 62);
+        g.rotate(-0.18);
+        g.scale(pop, pop);
+        const bar = new Path2D();
+        bar.roundRect(-2.4, -10.5, 4.8, 10.2, 2.4);
+        g.fillStyle = pal.acc;
+        g.fill(bar);
+        g.strokeStyle = pal.line;
+        g.lineWidth = 2.1;
+        g.stroke(bar);
+        g.beginPath();
+        g.arc(0, 3.6, 2.4, 0, TAU);
+        g.fillStyle = pal.acc;
+        g.fill();
+        g.stroke();
+        g.restore();
+      }
+
+      // 2. Angry anime forehead pop vein mark (💢)
+      if (this._mood === 'angry') {
+        const pulse = fx.calm ? 1 : 0.9 + Math.sin(this._t * 18) * 0.16;
+        g.save();
+        g.translate(bx + 25, by - 66);
+        g.scale(pulse, pulse);
+        for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
+          g.beginPath();
+          g.moveTo(sx * 7.5, sy * 2.2);
+          g.quadraticCurveTo(sx * 2.4, sy * 2.4, sx * 2.2, sy * 7.5);
+          g.strokeStyle = pal.body;
+          g.lineWidth = 4.6;
+          g.stroke();
+          g.strokeStyle = RED;
+          g.lineWidth = 2.4;
+          g.stroke();
+        }
+        g.restore();
+      }
+
+      // 3. Dizzy orbiting amber stars halo
+      if (this._mood === 'dizzy') {
+        const base = fx.calm ? 0.3 : this._t * 4.4;
+        for (let i = 0; i < 3; i++) {
+          const a = base + (i / 3) * TAU;
+          const sx = bx + Math.cos(a) * 23;
+          const sy = by - 76 + Math.sin(a) * 6.5;
+          const r = 5.4 + Math.sin(a) * 1.4;
+          g.save();
+          this._drawMiniStar(g, sx, sy, r + 1.4, pal.line);
+          this._drawMiniStar(g, sx, sy, r, i % 2 === 0 ? AMBER : pal.acc);
+          g.restore();
+        }
+      }
+
+      // 4. Static calm-mode teardrops / hearts
+      if (fx.calm && this._mood === 'cry') {
+        for (const side of [-1, 1]) {
+          g.fillStyle = SKY;
+          g.strokeStyle = pal.line;
+          g.lineWidth = 1.8;
+          g.beginPath();
+          g.arc(bx + side * 24, by - 36, 4.0, 0, TAU);
+          g.fill();
+          g.stroke();
+        }
+      } else if (fx.calm && this._mood === 'love') {
+        this._drawMiniHeart(g, bx + 26, by - 66, 6.2, pal.acc);
+        this._drawMiniHeart(g, bx - 24, by - 72, 4.8, pal.acc);
+      }
+
+      // 5. Dynamic cel teardrops (cry) & rising hearts (love)
+      for (const pt of this._emoteParts) {
+        const k = clamp(pt.t / pt.life, 0, 1);
+        const sc = k < 0.18 ? (k / 0.18) : (k > 0.7 ? Math.max(0, 1 - (k - 0.7) / 0.3) : 1);
+        if (sc < 0.08) continue;
+        if (pt.kind === 'tear') {
+          const px = bx + pt.ox + pt.vx * pt.t;
+          const py = by + pt.oy + pt.vy * pt.t + 145 * pt.t * pt.t;
+          const r = pt.sz * sc;
+          g.save();
+          g.translate(px, py);
+          g.rotate(Math.atan2(pt.vy + 290 * pt.t, pt.vx) - Math.PI / 2);
+          const d = new Path2D();
+          d.moveTo(0, -r * 1.35);
+          d.quadraticCurveTo(r * 0.95, 0, 0, r * 0.95);
+          d.quadraticCurveTo(-r * 0.95, 0, 0, -r * 1.35);
+          d.closePath();
+          g.fillStyle = SKY;
+          g.fill(d);
+          g.strokeStyle = pal.line;
+          g.lineWidth = 1.8;
+          g.stroke(d);
+          g.restore();
+        } else if (pt.kind === 'heart') {
+          const px = bx + pt.ox + pt.vx * pt.t + Math.sin(pt.t * 6 + pt.ph) * 4.5;
+          const py = by + pt.oy + pt.vy * pt.t;
+          const r = pt.sz * sc;
+          g.save();
+          this._drawMiniHeart(g, px, py, r + 1.5, pal.line);
+          this._drawMiniHeart(g, px, py, r, pal.acc);
+          g.restore();
+        }
+      }
     }
 
     _drawSleepZs(g, pal) {
@@ -2684,10 +4665,10 @@ function component(fx) {
       g.font = `italic 900 ${size.toFixed(1)}px "Avenir Next", "Nunito", -apple-system, "Segoe UI", sans-serif`;
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      g.strokeStyle = pal.card;
+      g.strokeStyle = pal.body;
       g.lineWidth = Math.max(2.5, size * 0.34);
       g.strokeText('Z', 0, 0);
-      g.fillStyle = pal.ink;
+      g.fillStyle = pal.line;
       g.fillText('Z', 0, 0);
       g.restore();
     }
@@ -2931,7 +4912,21 @@ canvas.back{position:absolute;left:-160px;top:-160px;width:calc(100% + 320px);he
 // The base for every component: a shadow root built on first connect, one frame callback on the shared clock while it is on the page.
 class Base extends HTMLElement {
   constructor() { super(); this.root = this.attachShadow({ mode: 'open', delegatesFocus: !!this.constructor.delegates }); if (this.constructor.formAssociated) this.internals = this.attachInternals(); }
+  get petSurface() {
+    const value = this.getAttribute('pet-surface')?.trim().toLowerCase();
+    return value !== undefined && value !== 'false' && value !== '0';
+  }
+  set petSurface(enabled) {
+    if (enabled) this.setAttribute('pet-surface', '');
+    else this.removeAttribute('pet-surface');
+  }
+  get petSurfaceElement() { return this; }
   connectedCallback() {
+    if (Object.hasOwn(this, 'petSurface')) {
+      const enabled = this.petSurface;
+      delete this.petSurface;
+      this.petSurface = enabled;
+    }
     // a component built from its <option>s waits until the parser has read them
     if (!this.ready && this.constructor.fromChildren && document.readyState === 'loading') { if (!this.waiting) { this.waiting = true; document.addEventListener('DOMContentLoaded', () => { this.waiting = false; if (this.isConnected) this.connectedCallback(); }, { once: true }); } return; }
     if (!this.ready) { this.ready = true; this.root.innerHTML = `<style>${BASE_CSS}${this.constructor.css || ''}</style>${this.render()}`; this.setup(); }

@@ -80,12 +80,6 @@ export function renderGearPanel(container, store, ui) {
         const res = forgeSetPiece(store, setId, slot);
         if (res.ok) {
           sfxAudio.chestOpen(true);
-          const fx = window.SakugaFX;
-          if (fx) {
-            const r = cell.getBoundingClientRect();
-            fx.burst(r.left + scrollX + r.width / 2, r.top + scrollY + r.height / 2, { r: 46 });
-            fx.sfx('don', r.left + scrollX, r.top + scrollY - 24, { size: 34, ...fx.hollow() });
-          }
           store.pushLog({ kind: 'special', text: `🔨 工坊定向锻造成功！【${RARITY_META[res.item.rarity].label}】${res.item.name}！` });
           openGearDetailModal(res.item.uid, store, ui);
           ui.refresh();
@@ -306,8 +300,12 @@ export function openGearDetailModal(uid, store, ui) {
       }
     });
     box.querySelector('#m-eq')?.addEventListener('click', () => {
-      if (equipped) unequipGear(store, item.slot);
-      else equipGear(store, uid);
+      if (equipped) {
+        unequipGear(store, item.slot);
+      } else {
+        equipGear(store, uid);
+        store.emit('stage-fx', { type: 'gear-swap', slot: item.slot, setId: item.setId });
+      }
       sfxAudio.uiClick();
       ui.closeModal();
       ui.refresh();

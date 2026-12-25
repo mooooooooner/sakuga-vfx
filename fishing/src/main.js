@@ -6,6 +6,8 @@ import { SET_MAP, setEmblemPath } from './data/sets.js';
 import {
   calcAnglerLevel, calcExpectedEPM, calcTotalTalentPoints, calcSpentTalentPoints,
 } from './core/economy.js';
+import { getAnglerLevelInfo } from './core/analytics.js';
+import { SessionTelemetry } from './core/telemetry.js';
 import { fmtNum, fmtDuration, esc } from './core/format.js';
 import { encodeSaveCode, decodeSaveCode } from './core/storage.js';
 import { sfxAudio } from './core/audio.js';
@@ -25,13 +27,16 @@ import { renderSpotsPanel } from './ui/spotsPanel.js';
 import { renderSpiritPanel } from './ui/spiritPanel.js';
 import { renderTalentPanel } from './ui/talentPanel.js';
 import { renderCodexPanel } from './ui/codexPanel.js';
+import { AnalyticsHub } from './ui/analytics/analyticsHub.js';
 
 const store = new GameStore();
 const spiritCtrl = new SpiritStageController(store);
 const loop = new FishingLoop(store, spiritCtrl);
+const telemetry = new SessionTelemetry(store);
 
 let activeTab = 'gear';
 let stage = null;
+let analyticsHub = null;
 let lastPanelRender = 0;
 
 const $ = (sel) => document.querySelector(sel);
@@ -42,11 +47,13 @@ const ui = {
     const box = $('#modal-box');
     box.innerHTML = html;
     backdrop.hidden = false;
+    document.body.classList.add('has-modal');
     onMount?.(box);
   },
   closeModal() {
     $('#modal-backdrop').hidden = true;
     $('#modal-box').innerHTML = '';
+    document.body.classList.remove('has-modal');
   },
   switchTab(tab) {
     activeTab = tab;
@@ -55,9 +62,24 @@ const ui = {
     });
     renderActivePanel(true);
   },
+  openAnalytics(page = 'level', opts = {}) {
+    if (!analyticsHub) return;
+    analyticsHub.open(page, opts);
+    $('#app').classList.add('is-analytics');
+    renderHud();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  },
+  closeAnalytics() {
+    if (!analyticsHub) return;
+    analyticsHub.close();
+    $('#app').classList.remove('is-analytics');
+    renderHud();
+    requestAnimationFrame(() => stage?.resize());
+  },
   refresh() {
     renderHud();
     renderActivePanel(true);
+    analyticsHub?.liveUpdate(true);
   },
 };
 
@@ -80,11 +102,14 @@ function renderHud() {
   const rt = store.runtime;
   const stats = store.stats;
   const spot = SPOT_MAP[state.currentSpotId] || SPOT_MAP.spot1;
-  const lv = calcAnglerLevel(state.stats.totalCatches);
   const epm = calcExpectedEPM(state, stats);
+  const lvInfo = getAnglerLevelInfo(state.stats.totalCatches, epm.catchesPerMin);
+  const lvPct = Math.round(lvInfo.progress * 100);
 
   $('#hud-spot-name').textContent = `${spot.index}. ${spot.name}${state.endlessDepth > 0 ? ` · 深渊D${state.endlessDepth}` : ''}`;
-  $('#hud-angler-lv').textContent = `Lv.${lv} · 钓获 ${fmtNum(state.stats.totalCatches)}`;
+  $('#hud-angler-lv-text').textContent = `Lv.${lvInfo.level} ${lvInfo.rank.title}`;
+  $('#hud-xp-fill').style.width = `${(lvInfo.progress * 100).toFixed(1)}%`;
+  $('#hud-xp-pct').textContent = `${lvPct}%`;
   $('#hud-epm').textContent = `${fmtNum(epm.coinsPerMin)} 🪙/分`;
 
   $('#res-coins').textContent = fmtNum(state.coins);
@@ -116,11 +141,19 @@ function renderHud() {
     : fPct >= 100 ? '⚡ 点击引爆 FEVER!!' : `🔥 FEVER ${fPct}%`;
 
   // Top toggles
+  const isAn = !!analyticsHub?.isOpen;
+  const anBtn = $('#btn-analytics-toggle');
+  if (anBtn) {
+    anBtn.textContent = isAn ? '🎣 舞台' : '📊 图谱';
+    anBtn.classList.toggle('hot', isAn);
+    anBtn.classList.toggle('pri', !isAn);
+  }
   $('#btn-char-toggle').textContent = state.character === 'mecha' ? '🤖 机甲猫' : '🐱 灵猫';
   $('#btn-zen-toggle').textContent = state.zenMode ? '📋 展开面板' : '📺 极简';
   $('#btn-mute-toggle').textContent = state.muted ? '🔇' : '🔊';
   $('#btn-cast-toggle').textContent = loop.pausedFishing ? '▶️ 开始挂机' : '🎣 挂机中';
-  $('#app').classList.toggle('is-zen', !!state.zenMode);
+  $('#app').classList.toggle('is-zen', !!state.zenMode && !isAn);
+  $('#app').classList.toggle('is-analytics', isAn);
 
   // Active sets bar under stage
   const bar = $('#active-sets-bar');
@@ -286,6 +319,22 @@ function wireUI() {
   });
 
   // Top Controls
+  $('#btn-analytics-toggle')?.addEventListener('click', () => {
+    sfxAudio.uiClick();
+    if (analyticsHub?.isOpen) ui.closeAnalytics();
+    else ui.openAnalytics(analyticsHub?.activePageId || 'level');
+  });
+
+  $('#hud-angler-lv')?.addEventListener('click', () => {
+    sfxAudio.uiClick();
+    ui.openAnalytics('level');
+  });
+
+  $('#hud-epm')?.addEventListener('click', () => {
+    sfxAudio.uiClick();
+    ui.openAnalytics('stats');
+  });
+
   $('#btn-char-toggle').addEventListener('click', () => {
     store.state.character = store.state.character === 'neko' ? 'mecha' : 'neko';
     stage.koma.say(store.state.character === 'mecha' ? 'MECHA-09 垂钓模式启动！★' : '灵猫 Koma 归位喵~ ♪', 2.0);
@@ -347,11 +396,15 @@ function wireUI() {
     if (e.target === $('#modal-backdrop')) ui.closeModal();
   });
   window.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !$('#modal-backdrop').hidden) ui.closeModal();
+    if (e.key === 'Escape') {
+      if (!$('#modal-backdrop').hidden) ui.closeModal();
+      else if (analyticsHub?.isOpen) ui.closeAnalytics();
+    }
   });
 
   // Subscribe to Store Events
   store.on('catch', (res) => {
+    telemetry.recordCatch(res);
     const { catchObj, value, isNewSpecies, perfectFlash, source } = res;
     const rMeta = RARITY_META[catchObj.species.rarity];
     const tag = `${isNewSpecies ? '🆕' : ''}${catchObj.variant.badge}${catchObj.isCrown ? '👑' : ''}${perfectFlash ? '⚡一闪 ' : ''}`;
@@ -364,6 +417,7 @@ function wireUI() {
   });
 
   store.on('chest-drop', (ev) => {
+    telemetry.recordChestDrop(ev);
     const cDef = CHEST_MAP[ev.chestId];
     store.pushLog({
       kind: 'special',
@@ -379,6 +433,7 @@ function wireUI() {
   store.on('change', () => {
     renderHud();
     if (activeTab !== 'talents') renderActivePanel(false);
+    analyticsHub?.liveUpdate(false);
   });
 }
 
@@ -429,6 +484,37 @@ function installDevHelper() {
       if (report) showOfflineReportModal(report);
       ui.refresh();
     },
+    previewFish(fishId = 'blue_whale', isCrown = false, variantId = 'normal') {
+      import('./data/fish.js').then(({ FISH_MAP, VARIANTS }) => {
+        const sp = FISH_MAP[fishId];
+        if (!sp) return;
+        const variant = VARIANTS.find((v) => v.id === variantId) || VARIANTS[0];
+        const [minW, maxW] = sp.weightRange;
+        const weight = isCrown ? maxW * 0.96 : (minW + maxW) * 0.5;
+        store.emit('catch', {
+          catchObj: { species: sp, weight, isCrown, variant, spotId: sp.spotId, gilded: false, overcharged: false },
+          value: 12345, crystals: 0, chestDroppedId: null, eggDropped: false,
+          isNewSpecies: false, perfectFlash: false, xNorm: 0.62, yNorm: 0.72,
+        });
+      });
+    },
+    equipHatOnly(setId = 'set01_bamboo') {
+      store.state.equipped.hat = createGearItem(setId, 'hat', 'epic', store.stats);
+      store.touch('dev-hat', true);
+      ui.refresh();
+    },
+    clearHat() {
+      store.state.equipped.hat = null;
+      store.touch('dev-nohat', true);
+      ui.refresh();
+    },
+    openAnalytics(page = 'level', opts = {}) {
+      ui.openAnalytics(page, opts);
+    },
+    closeAnalytics() {
+      ui.closeAnalytics();
+    },
+    telemetry,
   };
 }
 
@@ -446,6 +532,13 @@ async function boot() {
   ]);
 
   stage = new StageCanvas($('#stage-canvas'), store, loop, spiritCtrl);
+  analyticsHub = new AnalyticsHub($('#analytics-shell'), {
+    store,
+    loop,
+    telemetry,
+    ui,
+    onClose: () => ui.closeAnalytics(),
+  });
   wireUI();
   installDevHelper();
 
@@ -481,7 +574,9 @@ async function boot() {
     hudAcc += dt;
     if (hudAcc >= 0.2) {
       hudAcc = 0;
+      telemetry.tick();
       renderHud();
+      analyticsHub?.liveUpdate(false);
     }
     requestAnimationFrame(frame);
   }

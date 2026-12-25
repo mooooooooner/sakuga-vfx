@@ -1,6 +1,9 @@
-// Visual Fishing Spirit Entities & Skill Scheduler (up to 3 active spirits dancing/working on stage).
+// Visual Fishing Spirit Entities, Skill Scheduler & Direct Interactive Stage Petting!
+// Supports distinct physical sizes, live stage coordinates for hit-testing, poke animations,
+// speech quips, and per-spirit interactive bonuses when clicked on the canvas.
 
 import { SPIRIT_MAP, SPIRIT_SHARDS_PER_STAR } from '../data/spirits.js';
+import { getSpiritVisualProfile } from '../data/visualProfiles.js';
 import { rollSpiritFromEgg } from '../core/rng.js';
 import { SPOT_MAP } from '../data/spots.js';
 
@@ -24,14 +27,12 @@ export function hatchSpiritEgg(store) {
     }
   } else {
     existing.shards = (existing.shards || 0) + 1;
-    // Auto star-up if enough shards and < 5★
     while (existing.stars < 5 && existing.shards >= SPIRIT_SHARDS_PER_STAR[existing.stars + 1]) {
       existing.shards -= SPIRIT_SHARDS_PER_STAR[existing.stars + 1];
       existing.stars += 1;
       starredUp = true;
     }
     if (existing.stars >= 5 && existing.shards > 0) {
-      // Excess shards convert into generous Star Dust!
       store.state.dust += existing.shards * 120;
       existing.shards = 0;
     }
@@ -65,7 +66,7 @@ export function toggleDeploySpirit(store, spiritId) {
 export class SpiritStageController {
   constructor(store) {
     this.store = store;
-    this.entities = []; // { id, def, cd, maxCd, t, x, y, actT, actKind }
+    this.entities = [];
   }
 
   sync() {
@@ -76,11 +77,26 @@ export class SpiritStageController {
       .map((id, slotIdx) => {
         const prev = oldMap.get(id);
         const def = SPIRIT_MAP[id];
+        const profile = getSpiritVisualProfile(id);
         const stars = this.store.state.spirits[id]?.stars || 1;
-        const cdBase = Math.max(3.2, def.cooldownSec - (id === 'volt_chick' ? (stars - 1) * 0.9 : 0));
+        const cdBase = Math.max(4.0, def.cooldownSec - (id === 'volt_chick' ? (stars - 1) * 0.8 : 0));
         return prev
-          ? { ...prev, def, stars, slotIdx, maxCd: cdBase }
-          : { id, def, stars, slotIdx, cd: cdBase * 0.45, maxCd: cdBase, t: slotIdx * 1.7, actT: 0 };
+          ? { ...prev, def, profile, stars, slotIdx, maxCd: cdBase }
+          : {
+            id, def, profile, stars, slotIdx,
+            cd: cdBase * 0.45, maxCd: cdBase,
+            t: slotIdx * 1.7,
+            actT: 0,
+            pokeT: 0,
+            pokeCd: 0,
+            spinAngle: 0,
+            phaseFlip: 0,
+            quip: '',
+            quipT: 0,
+            screenX: 0,
+            screenY: 0,
+            hitR: profile.basePx * 0.65,
+          };
       });
   }
 
@@ -92,23 +108,103 @@ export class SpiritStageController {
     for (const ent of this.entities) {
       ent.t += dt;
       if (ent.actT > 0) ent.actT = Math.max(0, ent.actT - dt);
+      if (ent.pokeT > 0) ent.pokeT = Math.max(0, ent.pokeT - dt);
+      if (ent.pokeCd > 0) ent.pokeCd = Math.max(0, ent.pokeCd - dt);
+      if (ent.quipT > 0) ent.quipT = Math.max(0, ent.quipT - dt);
+      if (ent.spinAngle > 0.01) ent.spinAngle *= Math.pow(0.08, dt);
+
       ent.cd -= dt / Math.max(0.35, cdFactor);
       if (ent.cd <= 0) {
         ent.cd = ent.maxCd;
-        ent.actT = 1.1;
+        ent.actT = 1.15;
         this._triggerSkill(ent, loop);
       }
     }
   }
 
+  /**
+   * Handles player clicking directly on a deployed spirit on the canvas!
+   * Returns the poked entity or null if click missed / on cooldown.
+   */
+  interactAt(px, py, loop) {
+    // Check largest/frontmost entities cleanly
+    for (let i = this.entities.length - 1; i >= 0; i--) {
+      const ent = this.entities[i];
+      if (!ent.screenX && !ent.screenY) continue;
+      const d = Math.hypot(px - ent.screenX, py - ent.screenY);
+      if (d <= Math.max(24, ent.hitR)) {
+        if (ent.pokeCd > 0) return { ent, cooled: true };
+        const prof = ent.profile;
+        ent.pokeT = 0.65;
+        ent.pokeCd = prof.clickCooldown || 1.8;
+        ent.quip = prof.quips[Math.floor(Math.random() * prof.quips.length)];
+        ent.quipT = 1.7;
+
+        let effect = 'spark';
+        if (ent.id === 'bubble_slime') {
+          loop.boostPrimaryWait(0.12);
+          ent.cd = Math.max(0.3, ent.cd - 1.4);
+          effect = 'bubble';
+        } else if (ent.id === 'mimic_pup') {
+          loop.addFeverEnergy(5);
+          ent.cd = Math.max(0.3, ent.cd - 2.2);
+          effect = 'radar';
+        } else if (ent.id === 'koi_spirit') {
+          ent.spinAngle = Math.PI * 2;
+          ent.cd = Math.max(0.3, ent.cd - 2.5);
+          effect = 'gild';
+        } else if (ent.id === 'volt_chick') {
+          ent.cd = Math.max(0.3, ent.cd - 2.5);
+          effect = 'volt';
+        } else if (ent.id === 'clockwork_finch') {
+          ent.spinAngle = Math.PI * 4;
+          ent.cd = Math.max(0.3, ent.cd - 2.5);
+          const tinyDust = Math.max(1, Math.round(1 + ent.stars * 0.6));
+          this.store.state.dust += tinyDust;
+          effect = 'gear';
+        } else if (ent.id === 'chrono_moth') {
+          ent.cd = Math.max(0.3, ent.cd - 3.5);
+          effect = 'chrono';
+        } else if (ent.id === 'quantum_cube') {
+          ent.phaseFlip = (ent.phaseFlip + 1) % 4;
+          ent.spinAngle = Math.PI;
+          ent.cd = Math.max(0.3, ent.cd - 3.0);
+          effect = 'quantum';
+        } else if (ent.id === 'mini_cthulhu') {
+          loop.addFeverEnergy(8);
+          ent.cd = Math.max(0.3, ent.cd - 3.0);
+          effect = 'ink';
+        }
+
+        this.store.emit('stage-fx', {
+          type: 'spirit-poke',
+          spiritId: ent.id,
+          x: ent.screenX,
+          y: ent.screenY,
+          color: ent.def.color,
+          effect,
+        });
+        return { ent, cooled: false, effect };
+      }
+    }
+    return null;
+  }
+
   _triggerSkill(ent, loop) {
     const { def, stars } = ent;
     const rt = this.store.runtime;
-    const emitEvt = (type, extra = {}) => this.store.emit('stage-fx', { type, spiritId: def.id, color: def.color, ...extra });
+    const emitEvt = (type, extra = {}) => this.store.emit('stage-fx', {
+      type,
+      spiritId: def.id,
+      color: def.color,
+      x: ent.screenX,
+      y: ent.screenY,
+      ...extra,
+    });
 
     switch (def.skillTag) {
       case 'bubble_push': {
-        const push = 0.35 + (stars - 1) * 0.07;
+        const push = 0.26 + (stars - 1) * 0.04;
         loop.boostPrimaryWait(push);
         emitEvt('spirit-bubble', { push });
         break;
@@ -129,9 +225,9 @@ export class SpiritStageController {
         break;
       }
       case 'collect_bottle': {
-        const dustGain = Math.round((8 + stars * 6) * (this.store.stats.dustMult || 1));
+        const dustGain = Math.round((5 + stars * 3.5) * (this.store.stats.dustMult || 1));
         const spot = SPOT_MAP[this.store.state.currentSpotId] || SPOT_MAP.spot1;
-        const coinGain = Math.round(spot.baseValue * (4 + stars * 2.5) * this.store.stats.valueMult * 0.35);
+        const coinGain = Math.round(spot.baseValue * (2.5 + stars * 1.4) * this.store.stats.valueMult * 0.35);
         this.store.state.dust += dustGain;
         this.store.state.coins += coinGain;
         this.store.state.totalCoinsEarned += coinGain;
@@ -141,7 +237,7 @@ export class SpiritStageController {
       }
       case 'chrono_field': {
         rt.chronoActive = true;
-        rt.chronoTimer = Math.max(rt.chronoTimer, 6 + (stars - 1) * 1.0);
+        rt.chronoTimer = Math.max(rt.chronoTimer, 5 + (stars - 1) * 0.8);
         this.store.invalidateStats();
         emitEvt('spirit-chrono', { dur: rt.chronoTimer });
         break;
@@ -154,7 +250,7 @@ export class SpiritStageController {
       case 'rift_steal': {
         emitEvt('spirit-cthulhu-steal');
         loop.grantBonusCatch({ source: '迷你克苏鲁偷渡', minRarity: 'rare', bonusCrystal: true, fxTag: 'eldritch' });
-        loop.addFeverEnergy(12);
+        loop.addFeverEnergy(8);
         break;
       }
     }

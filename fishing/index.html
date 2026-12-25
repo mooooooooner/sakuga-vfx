@@ -5,6 +5,11 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Koma 异界垂钓录 · Sakuga Idle Fishing</title>
   <link rel="stylesheet" href="styles/game.css">
+  <link rel="stylesheet" href="styles/analytics.css">
+  <link rel="stylesheet" href="styles/analytics-level.css">
+  <link rel="stylesheet" href="styles/analytics-prob.css">
+  <link rel="stylesheet" href="styles/analytics-stats.css">
+  <link rel="stylesheet" href="styles/analytics-records.css">
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -16,8 +21,12 @@
           <h1>Koma 异界垂钓录</h1>
           <div class="sub-meta">
             <span id="hud-spot-name" class="spot-pill">静谧苇塘</span>
-            <span id="hud-angler-lv" class="lv-pill">Lv.1 垂钓见习猫</span>
-            <span id="hud-epm" class="epm-pill">0 🪙/分</span>
+            <button id="hud-angler-lv" class="lv-pill-btn" type="button" title="点击查看等级经验进度与里程碑">
+              <span id="hud-angler-lv-text">Lv.1 · 垂钓见习猫</span>
+              <span class="lv-pill-track"><span id="hud-xp-fill" class="lv-pill-fill"></span></span>
+              <span id="hud-xp-pct" class="lv-pill-pct">0%</span>
+            </button>
+            <button id="hud-epm" class="epm-pill-btn" type="button" title="点击查看六维数值雷达与收益拆解">0 🪙/分</button>
           </div>
         </div>
       </div>
@@ -42,6 +51,7 @@
       </div>
 
       <div class="hud-actions">
+        <button id="btn-analytics-toggle" class="sk-btn pri sm" type="button" title="打开可视化数据中心（等级 / 爆率 / 数值雷达 / 战绩）">📊 图谱</button>
         <button id="btn-char-toggle" class="sk-btn sm" type="button" title="切换 Koma-Neko / Koma-Mecha">🐱 灵猫</button>
         <button id="btn-zen-toggle" class="sk-btn sm" type="button" title="极简挂机桌宠视角">📺 极简</button>
         <button id="btn-mute-toggle" class="sk-btn sm" type="button" title="音效开关">🔊</button>
@@ -82,7 +92,7 @@
       <!-- Right / Bottom: Sakuga Feature Deck -->
       <aside class="deck-column" id="deck-column">
         <nav class="deck-tabs" role="tablist">
-          <button class="deck-tab is-active" data-tab="gear" type="button">⚔️ 装备套装</button>
+          <button class="deck-tab is-active" data-tab="gear" type="button">⚔️ 装备</button>
           <button class="deck-tab" data-tab="chests" type="button">📦 宝箱 <span class="tab-dot" id="dot-chests" hidden>0</span></button>
           <button class="deck-tab" data-tab="spots" type="button">🗺️ 钓点</button>
           <button class="deck-tab" data-tab="spirits" type="button">✨ 精灵 <span class="tab-dot" id="dot-eggs" hidden>0</span></button>
@@ -95,6 +105,9 @@
         </div>
       </aside>
     </main>
+
+    <!-- Full-Width Sakuga Visual Analytics Hub (Level / Probabilities / Stats Radar / Records) -->
+    <section id="analytics-shell" class="analytics-shell" hidden aria-label="可视化数据图谱中心"></section>
   </div>
 
   <!-- Modal Layer (Chest Opening Explosion, Offline Voyage Report, Save/Settings, Gear Detail) -->
@@ -102,8 +115,15 @@
     <div id="modal-box" class="modal-box" role="dialog" aria-modal="true"></div>
   </div>
 
-  <!-- Sakuga VFX Core (shared page-wide anime effects canvas & manga SFX lettering!) -->
+  <!-- Sakuga VFX Core + Studio UI Components (shared page-wide anime effects canvas & clock!) -->
   <script src="../core.js"></script>
+  <script src="../stat/stat.js"></script>
+  <script src="../progress/progress.js"></script>
+  <script src="../chart/chart.js"></script>
+  <script src="../donut-chart/donut-chart.js"></script>
+  <script src="../line-chart/line-chart.js"></script>
+  <script src="../radar/radar.js"></script>
+  <script src="../gauge/gauge.js"></script>
   <script type="module" src="src/main.js"></script>
 </body>
 </html>

@@ -16,6 +16,9 @@
 }
 
 * { box-sizing: border-box; }
+html {
+  scrollbar-gutter: stable;
+}
 html, body {
   margin: 0;
   padding: 0;
@@ -74,8 +77,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px 16px;
-  padding: 10px 16px;
+  gap: 8px 12px;
+  padding: 8px 14px;
   background: var(--paper);
   border: var(--border);
   border-radius: var(--radius);
@@ -108,20 +111,21 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .lv-pill { background: #ebe9ff; color: var(--ink); }
 .epm-pill { background: #fff4d2; color: #9c5b00; }
 
-.resource-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.resource-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .res-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  padding: 4px 11px 4px 7px;
+  gap: 5px;
+  padding: 3px 9px 3px 6px;
   background: #f8f7ff;
   border: 2.2px solid var(--ink);
   border-radius: 999px;
   font-weight: 900;
-  font-size: 13.5px;
+  font-size: 12.5px;
   box-shadow: 2px 3px 0 var(--soft);
+  white-space: nowrap;
 }
-.res-chip img { width: 22px; height: 22px; object-fit: contain; }
+.res-chip img { width: 20px; height: 20px; object-fit: contain; }
 .res-chip.coins { background: #fff9e5; }
 .res-chip.dust { background: #fdf0ff; }
 .res-chip.crystal { background: #f2ecff; }
@@ -251,6 +255,7 @@ button, select, input, textarea { font: inherit; color: inherit; }
   border-radius: 18px;
   box-shadow: 6px 7px 0 var(--soft);
   overflow: hidden;
+  min-width: 0;
   min-height: 580px;
   max-height: calc(100vh - 96px);
 }
@@ -265,12 +270,13 @@ button, select, input, textarea { font: inherit; color: inherit; }
 }
 .deck-tab {
   position: relative;
-  padding: 7px 4px;
+  padding: 7px 3px;
   border: 2px solid transparent;
   border-radius: 10px;
   background: transparent;
-  font-size: 12px;
+  font-size: 11.5px;
   font-weight: 800;
+  white-space: nowrap;
   cursor: pointer;
   transition: transform 0.08s ease, background 0.12s ease;
 }
@@ -299,7 +305,9 @@ button, select, input, textarea { font: inherit; color: inherit; }
 
 .deck-body {
   flex: 1;
+  min-height: 0;
   overflow-y: auto;
+  scrollbar-gutter: stable;
   padding: 12px 14px 18px;
   display: flex;
   flex-direction: column;
@@ -508,17 +516,82 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .spirit-top { display: flex; align-items: center; gap: 8px; }
 .spirit-top img { width: 52px; height: 52px; object-fit: contain; }
 
-/* Constellation Talent Star Map */
+/* Size Class Badges for Codex & Spirit Cards */
+.size-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9.5px;
+  font-weight: 900;
+  border: 1.4px solid var(--ink);
+  background: #f0f4ff;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.size-badge.sz-tiny     { background: #e8f8f5; color: #0f766e; }
+.size-badge.sz-small    { background: #eef6ff; color: #1d4ed8; }
+.size-badge.sz-medium   { background: #f3f0ff; color: #5b21b6; }
+.size-badge.sz-large    { background: #fff5e1; color: #b45309; }
+.size-badge.sz-colossal { background: #ffe8ef; color: #be123c; }
+.size-badge.sz-titan    { background: linear-gradient(90deg, #1d1a4a, #6b21a8); color: #ffd84d; border-color: #ffd84d; }
+
+/* Codex Relative Size Silhouette Scale */
+.codex-img-wrap {
+  width: 78px;
+  height: 78px;
+  display: grid;
+  place-items: center;
+}
+.codex-img-wrap img {
+  width: var(--fish-px, 60px);
+  height: var(--fish-px, 60px);
+  object-fit: contain;
+  transition: transform 0.16s ease;
+}
+.fish-card:hover .codex-img-wrap img { transform: scale(1.12) rotate(-3deg); }
+
+/* Spirit Interaction Hint & Scale Meter */
+.spirit-size-row {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 10.5px;
+  color: var(--dim);
+  flex-wrap: wrap;
+}
+.spirit-interact-tip {
+  font-size: 10.5px;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: #fff7e6;
+  border: 1.4px dashed #e6a23c;
+  color: #9c5b00;
+  font-weight: 700;
+}
+
+/* Constellation Star Map Polish */
 .talent-wrap {
   position: relative;
   width: 100%;
-  height: 360px;
-  border: 2.6px solid var(--ink);
+  height: 368px;
+  border: 2.8px solid var(--ink);
   border-radius: 14px;
-  background: radial-gradient(circle at 50% 50%, #261f5e 0%, #141038 72%, #0c0922 100%);
+  background: radial-gradient(circle at 50% 50%, #2a2166 0%, #15103d 62%, #09061d 100%);
   overflow: hidden;
   cursor: grab;
   user-select: none;
+  box-shadow: inset 0 0 36px rgba(124, 120, 245, 0.25);
+}
+.talent-node-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nodePulse 2.2s ease-in-out infinite;
+}
+@keyframes nodePulse {
+  0%, 100% { transform: scale(1); opacity: 0.72; }
+  50% { transform: scale(1.22); opacity: 0.22; }
 }
 .talent-wrap:active { cursor: grabbing; }
 .talent-svg { width: 100%; height: 100%; display: block; }
@@ -547,20 +620,22 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .fish-card img { width: 68px; height: 68px; object-fit: contain; }
 .fish-badges { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; font-size: 11px; }
 
-/* Modal */
+/* Modal — sits STRICTLY above SakugaFX global overlay (2147483000) so nothing ever bleeds through! */
 .modal-backdrop {
   position: fixed;
   inset: 0;
-  z-index: 9000;
-  background: rgba(20, 16, 56, 0.56);
+  z-index: 2147483500;
+  background: rgba(20, 16, 56, 0.62);
   display: grid;
   place-items: center;
   padding: 16px;
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(4px);
 }
 .modal-backdrop[hidden] { display: none; }
 .modal-box {
-  width: min(620px, 100%);
+  position: relative;
+  z-index: 1;
+  width: min(640px, 100%);
   max-height: 86vh;
   overflow-y: auto;
   background: var(--paper);
@@ -570,13 +645,19 @@ button, select, input, textarea { font: inherit; color: inherit; }
   padding: 18px 20px;
   animation: modalPop 0.22s cubic-bezier(0.22, 1.35, 0.36, 1);
 }
+/* Also ensure global page-level SakugaFX canvas is cleanly tucked below open modals */
+body.has-modal canvas.sakuga-fx {
+  visibility: hidden !important;
+  opacity: 0 !important;
+}
 @keyframes modalPop {
   from { transform: scale(0.86) translateY(18px); opacity: 0; }
   to   { transform: scale(1) translateY(0); opacity: 1; }
 }
 .loot-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(124px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(124px, 148px));
+  justify-content: center;
   gap: 8px;
   margin: 12px 0;
 }
@@ -609,6 +690,26 @@ button, select, input, textarea { font: inherit; color: inherit; }
   font-size: 12.5px;
 }
 
+@media (min-width: 1021px) {
+  .app-shell {
+    height: 100vh;
+    height: 100dvh;
+    padding-bottom: 16px;
+  }
+  .main-grid {
+    flex: 1;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .stage-column {
+    min-height: 0;
+  }
+  .deck-column {
+    height: 100%;
+    min-height: 0;
+    max-height: none;
+  }
+}
 @media (max-width: 1020px) {
   .main-grid { grid-template-columns: 1fr; }
   .deck-column { max-height: none; min-height: 500px; }

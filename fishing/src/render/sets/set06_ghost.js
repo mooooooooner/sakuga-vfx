@@ -2583,8 +2583,8 @@ export function createSetRenderer() {
         state.lanternSwayVel += 0.28;
 
         const tip = ctx?.mainTip || state.lastMainTip;
-        const swirlX = tip ? tip.tipX : dockX + 54 * sc;
-        const swirlY = tip ? tip.tipY : dockY - 56 * sc;
+        const swirlX = Number.isFinite(tip?.tipX) ? tip.tipX : Number.isFinite(tip?.x) ? tip.x : dockX + 54 * sc;
+        const swirlY = Number.isFinite(tip?.tipY) ? tip.tipY : Number.isFinite(tip?.y) ? tip.y : dockY - 56 * sc;
 
         _pushBounded(
           state.castSwirls,

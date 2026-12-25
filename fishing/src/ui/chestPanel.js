@@ -14,14 +14,17 @@ export function renderChestPanel(container, store, ui) {
   container.innerHTML = `
     <div class="sec-head">
       <h2>📦 异界宝箱台（共 ${totalChests} 个）</h2>
-      <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer">
-        <input id="chk-auto-open" type="checkbox" ${state.autoOpenChests ? 'checked' : ''} style="accent-color:#ff5fa8">
-        挂机自动开箱
-      </label>
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <button id="btn-chest-odds" class="sk-btn xs pri" type="button">🎲 爆率表</button>
+        <label style="font-size:12px;display:flex;align-items:center;gap:5px;cursor:pointer">
+          <input id="chk-auto-open" type="checkbox" ${state.autoOpenChests ? 'checked' : ''} style="accent-color:#ff5fa8">
+          挂机自动开箱
+        </label>
+      </div>
     </div>
 
     <div class="muted-hint">
-      不同钓点掉落对应阶梯宝箱。开箱内置<strong>防 6 缺 1 智能加权</strong>（未拥有部位权重 ×2.6），搭配天赋可触发宝箱原地升阶与量子双生！
+      不同钓点掉落对应阶梯宝箱。开箱内置<strong>防 6 缺 1 智能加权</strong>（未拥有部位权重 ×1.35），也可在工坊用星鳞粉尘定向锻造缺失部位！
     </div>
 
     <div class="chest-grid">
@@ -45,6 +48,11 @@ export function renderChestPanel(container, store, ui) {
     </div>
   `;
 
+  container.querySelector('#btn-chest-odds')?.addEventListener('click', () => {
+    sfxAudio.uiClick();
+    ui.openAnalytics?.('prob', { chestId: `chest_${Math.max(1, store.state.unlockedSpots.length)}` });
+  });
+
   container.querySelector('#chk-auto-open')?.addEventListener('change', (e) => {
     store.state.autoOpenChests = e.target.checked;
     store.touch('setting', true);
@@ -61,12 +69,6 @@ export function renderChestPanel(container, store, ui) {
       if (res.opened > 0) {
         const hasHigh = res.drops.some((d) => ['epic', 'legendary', 'mythic'].includes(d.item.rarity));
         sfxAudio.chestOpen(hasHigh);
-        const fx = window.SakugaFX;
-        if (fx) {
-          fx.burst(fxX, fxY, { r: hasHigh ? 74 : 50 });
-          fx.shards(fxX, fxY, { n: hasHigh ? 14 : 8, speed: 240 });
-          fx.sfx(hasHigh ? 'don' : 'pon', fxX, fxY - 40, { size: hasHigh ? 52 : 34, ...fx.hollow() });
-        }
         showChestResultModal(res, store, ui);
         ui.refresh();
       }

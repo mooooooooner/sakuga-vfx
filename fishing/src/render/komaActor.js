@@ -132,6 +132,10 @@ export class KomaActor {
       this.rodAngle.to = -0.92 + Math.sin(this.t * 36) * 0.06;
       this.rodBend.to = 0.92 + Math.sin(this.t * 28) * 0.15;
       this.tilt.to = -0.22;
+    } else if (fishingPhase === 'cooldown') {
+      this.rodAngle.to = -0.96 + Math.sin(this.t * 10) * 0.05;
+      this.rodBend.to = 0.42;
+      this.tilt.to = -0.14;
     } else {
       this.rodAngle.to = -0.78;
       this.rodBend.to = 0.15;
@@ -254,22 +258,28 @@ export class KomaActor {
     this._drawScarfRibbon(g, pal, stats?.visualTags?.has('wind_trail'));
 
     // Draw Character Body (Koma-Neko or Koma-Mecha)
+    const hasHat = !!equipped.hat;
     if (character === 'mecha') {
-      this._drawMecha(g, pal, fishingPhase, feverActive);
+      this._drawMecha(g, pal, fishingPhase, feverActive, hasHat);
     } else {
-      this._drawNeko(g, pal, fishingPhase, feverActive);
+      this._drawNeko(g, pal, fishingPhase, feverActive, hasHat);
     }
 
-    // 7. Equipped Hat worn directly on Koma's head!!
+    // 7. Equipped Hat worn jauntily between Koma's ears (ears stay clearly visible!)
     if (equipped.hat) {
       const hatImg = imageBank.get(gearAssetPath(equipped.hat.setId, 'hat'));
       if (hatImg) {
         g.save();
-        g.translate(0, -61);
-        g.rotate(this.earL.x * 0.12 + this.tilt.x * 0.35);
-        const hw = 54;
-        const hh = 54;
-        g.drawImage(hatImg, -hw / 2, -hh * 0.64, hw, hh);
+        g.translate(0, -64.5);
+        g.rotate((this.earL.x - this.earR.x) * 0.04 + this.tilt.x * 0.25);
+        // Subtle cel shadow brim underneath hat so it seats solidly on head
+        g.fillStyle = 'rgba(29, 26, 74, 0.16)';
+        g.beginPath();
+        g.ellipse(0, 6.5, 16, 4.2, 0, 0, TAU);
+        g.fill();
+        const hw = 40;
+        const hh = 40;
+        g.drawImage(hatImg, -hw / 2, -hh * 0.72, hw, hh);
         g.restore();
       }
     }
@@ -442,21 +452,32 @@ export class KomaActor {
     return { x: tipX, y: tipY };
   }
 
-  _drawNeko(g, pal, phase, feverActive) {
+  _drawNeko(g, pal, phase, feverActive, hasHat = false) {
     const wag = Math.sin(this.t * (feverActive ? 14 : 4.6)) * 0.32;
-    // 1. Expressive Wagging Tail
+    // 1. Expressive Wagging Tail (authentic Sakuga pet.js contour + dipped tip)
     g.save();
-    g.translate(-14, -10);
-    g.rotate(-0.4 + wag);
+    g.translate(-14.5, -10.5);
+    g.rotate(-0.36 + wag);
+    const tailP = () => {
+      g.beginPath();
+      g.moveTo(0, 0);
+      g.bezierCurveTo(-13, -4, -22, -22, -11, -31);
+    };
+    tailP();
     g.strokeStyle = pal.line;
-    g.lineWidth = 9.5;
+    g.lineWidth = 10.6;
     g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(0, 0);
-    g.bezierCurveTo(-14, -4, -22, -22, -10, -30);
     g.stroke();
+    tailP();
     g.strokeStyle = pal.body;
-    g.lineWidth = 4.6;
+    g.lineWidth = 5.4;
+    g.stroke();
+    g.fillStyle = pal.pri;
+    g.beginPath();
+    g.arc(-11, -31, 3.3, 0, TAU);
+    g.fill();
+    g.strokeStyle = pal.line;
+    g.lineWidth = 2.0;
     g.stroke();
     g.restore();
 
@@ -500,9 +521,9 @@ export class KomaActor {
       g.restore();
     }
 
-    // 5. Spring Cat Ears
-    this._drawEar(g, pal, -1, this.earL.x);
-    this._drawEar(g, pal, 1, this.earR.x);
+    // 5. Spring Cat Ears (drawn high & slightly splayed when wearing a hat so ears stay adorable & visible!)
+    this._drawEar(g, pal, -1, this.earL.x, hasHat ? 0.9 : 0);
+    this._drawEar(g, pal, 1, this.earR.x, hasHat ? 0.9 : 0);
 
     // 6. Mochi-Cheek Cat Head
     const headP = new Path2D();
@@ -542,22 +563,34 @@ export class KomaActor {
     this._drawCollar(g, pal);
   }
 
-  _drawEar(g, pal, side, rot) {
+  _drawEar(g, pal, side, rot, splay = 0) {
+    // Authentic Sakuga pet.js curved anime cat ears — tall pointed tips clearly rise above head!
     g.save();
-    g.translate(side * 15.5, -53);
-    g.rotate(side * 0.28 + rot * 0.14);
-    const p = new Path2D();
-    p.moveTo(-7, 6);
-    p.quadraticCurveTo(0, -14, 7, 6);
-    p.closePath();
-    g.fillStyle = pal.body; g.fill(p);
-    g.strokeStyle = pal.line; g.lineWidth = 2.8; g.stroke(p);
+    g.translate(side * (14.5 + splay * 2.2), -53);
+    g.rotate(side * (0.24 + splay * 0.14) + rot * 0.12);
+
+    const earP = new Path2D();
+    earP.moveTo(-side * 7.5, 2);
+    earP.quadraticCurveTo(side * 2, -16, side * 7.5, -21);
+    earP.quadraticCurveTo(side * 12.8, -8, side * 9, 7);
+    earP.closePath();
+
+    g.fillStyle = pal.body;
+    g.fill(earP);
+
+    // Inner pink ear cushion
+    const inP = new Path2D();
+    inP.moveTo(-side * 2.5, 1);
+    inP.quadraticCurveTo(side * 2.8, -10.5, side * 5.6, -14.2);
+    inP.quadraticCurveTo(side * 8.4, -5.5, side * 5.5, 4);
+    inP.closePath();
     g.fillStyle = pal.acc;
-    g.beginPath();
-    g.moveTo(-3.4, 4);
-    g.quadraticCurveTo(0, -6, 3.4, 4);
-    g.closePath();
-    g.fill();
+    g.fill(inP);
+
+    g.strokeStyle = pal.line;
+    g.lineWidth = 2.9;
+    g.lineJoin = 'round';
+    g.stroke(earP);
     g.restore();
   }
 
@@ -570,11 +603,24 @@ export class KomaActor {
     g.translate(fx, fy);
 
     // Rosy cheek blush
-    g.fillStyle = 'rgba(255, 95, 168, 0.34)';
+    g.fillStyle = 'rgba(255, 95, 168, 0.36)';
     g.beginPath();
-    g.ellipse(-13.5, -33.5, 4.2, 2.4, 0, 0, TAU);
-    g.ellipse(13.5, -33.5, 4.2, 2.4, 0, 0, TAU);
+    g.ellipse(-14.5, -32.6, 4.4, 2.4, 0.1, 0, TAU);
+    g.ellipse(14.5, -32.6, 4.4, 2.4, -0.1, 0, TAU);
     g.fill();
+
+    // Crisp short manga whiskers on cheeks (from pet.js!)
+    g.strokeStyle = pal.line;
+    g.lineWidth = 1.75;
+    g.lineCap = 'round';
+    for (const side of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(side * 20.5, -35.5);
+      g.lineTo(side * 26.5, -36.5);
+      g.moveTo(side * 20.5, -31.8);
+      g.lineTo(side * 26.0, -30.8);
+      g.stroke();
+    }
 
     const eyeY = -39.5;
     for (const side of [-1, 1]) {
@@ -630,7 +676,7 @@ export class KomaActor {
     g.restore();
   }
 
-  _drawMecha(g, pal, phase, feverActive) {
+  _drawMecha(g, pal, phase, feverActive, hasHat = false) {
     // 1. Lightning-Plug Mecha Tail
     g.save();
     g.translate(-15, -10);
@@ -664,26 +710,55 @@ export class KomaActor {
       g.fillStyle = pal.body; g.fill(); g.strokeStyle = pal.line; g.lineWidth = 2.4; g.stroke();
     }
 
-    // 5. Antenna & Chamfered Ears
-    g.strokeStyle = pal.line; g.lineWidth = 2.6;
-    g.beginPath(); g.moveTo(0, -60); g.lineTo(Math.sin(this.t * 4) * 3, -72); g.stroke();
+    // 5. Antenna & Chamfered Mecha Cat Ears (tall visible profile matching pet.js!)
+    g.save();
+    g.translate(0, -60);
+    g.rotate(clamp(this.earL.x * 0.08, -0.35, 0.35));
+    g.strokeStyle = pal.line; g.lineWidth = 2.8;
+    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -13); g.stroke();
     g.fillStyle = feverActive ? '#ffd84d' : pal.acc;
-    g.beginPath(); g.arc(Math.sin(this.t * 4) * 3, -74, 4, 0, TAU); g.fill(); g.stroke();
+    g.beginPath(); g.arc(0, -15.5, 4.1, 0, TAU); g.fill(); g.stroke();
+    g.fillStyle = pal.body;
+    g.beginPath(); g.arc(-1.2, -16.7, 1.2, 0, TAU); g.fill();
+    g.restore();
 
     for (const side of [-1, 1]) {
+      const earRot = side === -1 ? this.earL.x : this.earR.x;
       g.save();
-      g.translate(side * 16, -54);
-      g.rotate(side * 0.24);
-      g.fillStyle = pal.pri; g.strokeStyle = pal.line; g.lineWidth = 2.6;
-      g.beginPath(); g.moveTo(-6, 5); g.lineTo(0, -11); g.lineTo(6, 5); g.closePath();
-      g.fill(); g.stroke();
+      g.translate(side * 16.5, -53);
+      g.rotate(side * 0.28 + earRot * 0.12);
+      const me = new Path2D();
+      me.moveTo(-side * 7.5, 4);
+      me.lineTo(side * 6.5, -19);
+      me.lineTo(side * 10, 6);
+      me.closePath();
+      g.fillStyle = pal.pri; g.fill(me);
+      g.fillStyle = pal.acc;
+      g.beginPath();
+      g.moveTo(-side * 2.2, 2.5);
+      g.lineTo(side * 4.8, -11.5);
+      g.lineTo(side * 6.4, 4);
+      g.closePath();
+      g.fill();
+      g.strokeStyle = pal.line; g.lineWidth = 2.8; g.lineJoin = 'round'; g.stroke(me);
       g.restore();
     }
 
-    // 6. Rounded-Cube Helmet
+    // 6. Rounded-Cube Helmet + periwinkle forehead V-crest
     const helm = new Path2D();
     helm.roundRect(-26, -60, 52, 39, [16, 16, 14, 14]);
     g.fillStyle = pal.body; g.fill(helm);
+    g.save();
+    g.clip(helm);
+    g.fillStyle = pal.shade;
+    g.fillRect(15, -62, 16, 44);
+    g.fillRect(-28, -28, 56, 10);
+    g.fillStyle = pal.pri;
+    g.beginPath();
+    g.moveTo(-7, -61); g.lineTo(7, -61); g.lineTo(3.5, -53.5); g.lineTo(-3.5, -53.5);
+    g.closePath(); g.fill();
+    g.strokeStyle = pal.line; g.lineWidth = 2.0; g.stroke();
+    g.restore();
     g.strokeStyle = pal.line; g.lineWidth = 3.0; g.stroke(helm);
 
     // 7. Panoramic LED Visor

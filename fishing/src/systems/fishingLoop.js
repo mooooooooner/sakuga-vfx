@@ -43,10 +43,15 @@ export class FishingLoop {
       slot,
       phase: 'idle', // 'idle' | 'casting' | 'waiting' | 'biting' | 'reeling' | 'cooldown'
       phaseT: 0,
+      castDur: 0.40,
+      cooldownDur: 0.62,
       waitProgress: 0,
       waitDuration: 4.8,
       xNorm: slot === 0 ? 0.58 : 0.78,
       yNorm: slot === 0 ? 0.74 : 0.69,
+      reelStartX: slot === 0 ? 0.58 : 0.78,
+      reelStartY: slot === 0 ? 0.74 : 0.69,
+      fightDir: 1,
       pendingCatch: null,
       reelDur: 0.55,
       koiBoost: false,
@@ -141,7 +146,7 @@ export class FishingLoop {
     this.store.invalidateStats();
     sfxAudio.fever();
     this.store.emit('stage-fx', { type: 'fever-start' });
-    this.store.pushLog({ kind: 'special', text: '🔥 FEVER 狂热垂钓启动！速度 ×2.4、售价 ×1.5！' });
+    this.store.pushLog({ kind: 'special', text: '🔥 FEVER 狂热垂钓启动！速度 ×1.65、售价 ×1.35！' });
   }
 
   triggerQTEClick() {
@@ -199,11 +204,16 @@ export class FishingLoop {
       if (rt.mangaPanelTimer <= 0) rt.mangaPanelActive = false;
     }
     if (rt.overclockStacks > 0) {
-      rt.overclockDecay -= dt;
-      if (rt.overclockDecay <= 0) {
-        rt.overclockStacks = Math.max(0, rt.overclockStacks - 1);
-        rt.overclockDecay = 4.5;
+      if (stats.overclockMax <= 0) {
+        rt.overclockStacks = 0;
         statsChanged = true;
+      } else {
+        rt.overclockDecay -= dt;
+        if (rt.overclockDecay <= 0) {
+          rt.overclockStacks = Math.max(0, rt.overclockStacks - 1);
+          rt.overclockDecay = 4.5;
+          statsChanged = true;
+        }
       }
     }
     if (statsChanged) this.store.invalidateStats();
@@ -238,9 +248,11 @@ export class FishingLoop {
 
   _beginCast(line) {
     const spot = SPOT_MAP[this.store.state.currentSpotId] || SPOT_MAP.spot1;
-    const speed = this.store.stats.effectiveSpeed || 1;
+    const stats = this.store.stats;
+    const speed = stats.effectiveSpeed || 1;
     line.phase = 'casting';
     line.phaseT = 0;
+    line.castDur = stats.visualTags.has('wind_trail') ? 0.24 : 0.40;
     line.waitProgress = 0;
     line.waitDuration = Math.max(0.75, spot.baseCastTime / speed) * (0.88 + Math.random() * 0.24);
     line.xNorm = line.slot === 0 ? 0.54 + Math.random() * 0.14 : 0.72 + Math.random() * 0.15;
@@ -253,7 +265,7 @@ export class FishingLoop {
 
   _stepLine(line, dt, speed, stats) {
     line.phaseT += dt;
-    const castDur = stats.visualTags.has('wind_trail') ? 0.22 : 0.38;
+    const castDur = line.castDur || (stats.visualTags.has('wind_trail') ? 0.24 : 0.40);
 
     if (line.phase === 'casting') {
       if (line.phaseT >= castDur) {
@@ -300,7 +312,7 @@ export class FishingLoop {
     }
 
     if (line.phase === 'cooldown') {
-      const cd = stats.visualTags.has('wind_trail') ? 0.16 : Math.max(0.22, 0.55 / Math.sqrt(speed));
+      const cd = line.cooldownDur || (stats.visualTags.has('wind_trail') ? 0.36 : Math.max(0.46, 0.72 / Math.sqrt(speed)));
       if (line.phaseT >= cd) {
         this._beginCast(line);
       }
@@ -342,6 +354,7 @@ export class FishingLoop {
     c.crossDim = crossDim;
     c.quantumCopied = scanBonus && Math.random() < 0.55;
     line.pendingCatch = c;
+    line.fightDir = Math.random() < 0.5 ? -1 : 1;
     line.phase = 'biting';
     line.phaseT = 0;
 
@@ -421,6 +434,7 @@ export class FishingLoop {
         xNorm: xNorm + (i * 0.04 - (copies - 1) * 0.02),
         yNorm,
         quantumSplit: i > 0,
+        lineSlot: line.slot,
       });
       settledList.push(res);
     }
@@ -428,7 +442,7 @@ export class FishingLoop {
     // ─── Set & Keystone Bonus Multi-Catch Triggers ───
     // 1. Bamboo 7pc Iaido Water-Slice
     if (stats.iaidoEvery > 0) {
-      this.store.emit('stage-fx', { type: 'iaido-slash', xNorm, yNorm });
+      this.store.emit('stage-fx', { type: 'iaido-slash', xNorm, yNorm, chestSlice: ((state.counters.catchesSinceIaido || 0) + 1) >= stats.iaidoEvery });
       sfxAudio.slash();
       state.counters.catchesSinceIaido = (state.counters.catchesSinceIaido || 0) + 1;
       if (state.counters.catchesSinceIaido >= stats.iaidoEvery) {
@@ -443,12 +457,12 @@ export class FishingLoop {
       if (state.counters.catchesSinceTorii >= stats.toriiEvery) {
         state.counters.catchesSinceTorii = 0;
         this.store.emit('stage-fx', { type: 'torii-rain' });
-        this._awardChest(state.currentSpotId, 3, '百福聚宝阵');
+        this._awardChest(state.currentSpotId, 1, '百福聚宝阵');
         const spot = SPOT_MAP[state.currentSpotId];
-        const bonusCoins = Math.round(spot.baseValue * 35 * stats.valueMult);
+        const bonusCoins = Math.round(spot.baseValue * 18 * stats.valueMult);
         state.coins += bonusCoins;
         state.totalCoinsEarned += bonusCoins;
-        this.store.pushLog({ kind: 'special', text: `⛩️ 百福聚宝阵发动！天降 3 个宝箱 + 🪙${bonusCoins.toLocaleString()}！` });
+        this.store.pushLog({ kind: 'special', text: `⛩️ 百福聚宝阵发动！天降 1 个宝箱 + 🪙${bonusCoins.toLocaleString()}！` });
       }
     }
 
@@ -462,12 +476,12 @@ export class FishingLoop {
         state.counters.catchesSincePirate = 0;
         this.store.emit('stage-fx', { type: 'pirate-barrage' });
         sfxAudio.cannon();
-        const n = 6 + Math.floor(Math.random() * 4);
+        const n = 4 + Math.floor(Math.random() * 3);
         for (let k = 0; k < n; k++) {
           this.grantBonusCatch({ source: '幽灵舰队齐射', xNorm: 0.4 + Math.random() * 0.5, yNorm: 0.66 + Math.random() * 0.18, silent: k > 0 });
         }
-        this._awardChest(state.currentSpotId, 2, '幽灵舰队齐射');
-        this.store.pushLog({ kind: 'special', text: `🏴‍☠️ 幽灵海盗舰队万炮齐发！轰出 ${n} 条渔获 + 2 个宝箱！` });
+        this._awardChest(state.currentSpotId, 1, '幽灵舰队齐射');
+        this.store.pushLog({ kind: 'special', text: `🏴‍☠️ 幽灵海盗舰队万炮齐发！轰出 ${n} 条渔获 + 1 个宝箱！` });
       }
     }
 
@@ -483,6 +497,7 @@ export class FishingLoop {
 
     // 5. Singularity 4pc Gravity Pull & 7pc Whitehole Supernova
     if (stats.extraFishChance && Math.random() < stats.extraFishChance) {
+      this.store.emit('stage-fx', { type: 'gravity-pull', xNorm, yNorm });
       this.grantBonusCatch({ source: '奇点引力吞噬', xNorm, yNorm, silent: true });
     }
     if (stats.whiteholeEvery > 0) {
@@ -491,12 +506,12 @@ export class FishingLoop {
         this.blackholeCharge = 0;
         this.store.emit('stage-fx', { type: 'whitehole-burst', xNorm, yNorm });
         sfxAudio.catch(4);
-        const n = 10 + Math.floor(Math.random() * 5);
+        const n = 6 + Math.floor(Math.random() * 3);
         for (let k = 0; k < n; k++) {
           this.grantBonusCatch({ source: '白洞超新星', xNorm: 0.38 + Math.random() * 0.54, yNorm: 0.62 + Math.random() * 0.22, silent: k > 0 });
         }
-        this._awardChest(state.currentSpotId, 2, '白洞超新星');
-        this.store.pushLog({ kind: 'special', text: `🌌 白洞超新星反转喷发！涌出 ${n} 件宇宙奇物 + 2 个奇点匣！` });
+        this._awardChest(state.currentSpotId, 1, '白洞超新星');
+        this.store.pushLog({ kind: 'special', text: `🌌 白洞超新星反转喷发！涌出 ${n} 件宇宙奇物 + 1 个奇点匣！` });
       }
     }
 
@@ -535,6 +550,9 @@ export class FishingLoop {
       return;
     }
 
+    line.reelStartX = xNorm;
+    line.reelStartY = yNorm;
+    line.cooldownDur = stats.visualTags.has('wind_trail') ? 0.36 : Math.max(0.48, 0.74 / Math.sqrt(stats.effectiveSpeed || 1));
     line.phase = 'cooldown';
     line.phaseT = 0;
   }
@@ -586,22 +604,25 @@ export class FishingLoop {
       }
     }
 
-    // Chest Drop Roll (guaranteed during Chest Frenzy!)
+    // Chest Drop Roll (disciplined cap matching 28-day EPM economy; elevated during Chest Frenzy)
     let chestDroppedId = null;
-    const radarMult = rt.radarBuffCasts > 0 ? 2.6 : 1.0;
+    const radarMult = rt.radarBuffCasts > 0 ? 1.85 : 1.0;
     if (rt.radarBuffCasts > 0 && !opts.isHelper) rt.radarBuffCasts--;
-    const chestChance = rt.frenzyActive ? 1.0 : Math.min(0.75, spot.chestDropRate * stats.chestRateMult * radarMult);
+    const chestChance = rt.frenzyActive
+      ? 0.25
+      : Math.min(0.18, spot.chestDropRate * stats.chestRateMult * radarMult);
     if (Math.random() < chestChance) {
       chestDroppedId = spot.chestId;
       this._awardChest(spot.id, 1, null, opts.silent);
     }
 
-    // Spirit Egg Roll (with soft pity around 55 catches)
+    // Spirit Egg Roll (slow-burn multi-week cadence matching offline.js ~1/12k, soft pity at 6500 catches)
     let eggDropped = false;
     state.counters.catchesSinceEgg = (state.counters.catchesSinceEgg || 0) + 1;
     const activeBaits = state.activeBaits || [];
-    const baitEggAdd = activeBaits.includes('bait_chest') && (state.baits.bait_chest || 0) > 0 ? BAIT_MAP.bait_chest.mods.eggAdd : 0;
-    const eggChance = (0.016 + baitEggAdd) * (stats.eggRateMult || 1) + (state.counters.catchesSinceEgg >= 55 ? 0.25 : 0);
+    const baitEggAdd = activeBaits.includes('bait_chest') && (state.baits.bait_chest || 0) > 0 ? (BAIT_MAP.bait_chest.mods.eggAdd || 0) * 0.12 : 0;
+    const pityBoost = state.counters.catchesSinceEgg >= 6500 ? 0.015 : 0;
+    const eggChance = (0.00018 + baitEggAdd) * (stats.eggRateMult || 1) + pityBoost;
     if (Math.random() < eggChance) {
       state.counters.catchesSinceEgg = 0;
       state.spiritEggs += 1;
@@ -626,6 +647,7 @@ export class FishingLoop {
       source: opts.source || null,
       xNorm: opts.xNorm ?? 0.62,
       yNorm: opts.yNorm ?? 0.72,
+      lineSlot: opts.lineSlot ?? null,
     };
 
     this.store.emit('catch', result);
@@ -708,12 +730,12 @@ export class FishingLoop {
         const beamX = 0.55 + Math.random() * 0.28;
         this.store.emit('stage-fx', { type: 'orbital-beam', xNorm: beamX });
         sfxAudio.cannon();
-        const n = 5 + Math.floor(Math.random() * 4);
+        const n = 4 + Math.floor(Math.random() * 3);
         for (let i = 0; i < n; i++) {
           this.grantBonusCatch({ source: '轨道卫星光束', xNorm: beamX + (Math.random() - 0.5) * 0.14, yNorm: 0.72, silent: i > 0 });
         }
-        this._awardChest(this.store.state.currentSpotId, 1, '轨道卫星空投');
-        this.store.pushLog({ kind: 'special', text: `🛰️ 轨道卫星光束命中！直接传送 ${n} 件奇物 + 1 个宝箱！` });
+        if (Math.random() < 0.35) this._awardChest(this.store.state.currentSpotId, 1, '轨道卫星空投');
+        this.store.pushLog({ kind: 'special', text: `🛰️ 轨道卫星光束命中！直接传送 ${n} 件奇物！` });
       }
     }
 
@@ -752,7 +774,7 @@ export class FishingLoop {
           const sid = unlocked[i % unlocked.length];
           this.grantBonusCatch({ source: '四格无限分镜', spotId: sid, xNorm: 0.42 + i * 0.14, yNorm: 0.7, silent: i > 0 });
         }
-        this._awardChest(this.store.state.currentSpotId, 1, '四格分镜收割');
+        if (Math.random() < 0.40) this._awardChest(this.store.state.currentSpotId, 1, '四格分镜收割');
         this.store.pushLog({ kind: 'special', text: '🎬 作画崩坏·四格无限分镜！4 只 Koma 跨维度同步狂收！' });
       }
     }

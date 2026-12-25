@@ -14,7 +14,10 @@ export function renderSpotsPanel(container, store, ui) {
   container.innerHTML = `
     <div class="sec-head">
       <h2>🗺️ 六大维度钓点（超长线探索路线）</h2>
-      <span class="pill-tag">已解锁 ${state.unlockedSpots.length} / ${SPOTS.length}</span>
+      <div style="display:flex;align-items:center;gap:6px">
+        <button id="btn-spot-odds" class="sk-btn xs pri" type="button">🎲 查看爆率</button>
+        <span class="pill-tag">已解锁 ${state.unlockedSpots.length} / ${SPOTS.length}</span>
+      </div>
     </div>
 
     ${stats.unlockEndless ? `
@@ -27,7 +30,7 @@ export function renderSpotsPanel(container, store, ui) {
           </div>
         </div>
         <div style="font-size:12px;color:var(--dim);margin-top:4px">
-          当前增益：渔获价值 <strong>+${state.endlessDepth * 35}%</strong> · 异色变异率 <strong>+${state.endlessDepth * 12}%</strong>（深度越高拉力越沉）
+          当前增益：渔获价值 <strong>+${state.endlessDepth * 18}%</strong> · 异色变异率 <strong>+${state.endlessDepth * 8}%</strong> · 稀有权重 <strong>+${(state.endlessDepth * 5)}%</strong>（深度越高拉力越沉）
         </div>
       </div>
     ` : ''}
@@ -60,8 +63,9 @@ export function renderSpotsPanel(container, store, ui) {
               ` : `
                 <div style="font-size:11.5px;display:flex;flex-wrap:wrap;gap:6px;align-items:center">
                   <span style="color:${check.hasCoins ? 'var(--green)' : '#c93356'}">🪙 ${fmtNum(state.coins)}/${fmtNum(sp.unlock.coins)}</span>
-                  <span style="color:${check.hasCatches ? 'var(--green)' : '#c93356'}">🎣 ${check.catches}/${sp.unlock.catches}</span>
+                  <span style="color:${check.hasCatches ? 'var(--green)' : '#c93356'}">🎣 ${fmtNum(check.catches)}/${fmtNum(sp.unlock.catches)}</span>
                   <span style="color:${check.hasSpecies ? 'var(--green)' : '#c93356'}">📖 ${check.uniqueSpecies}/${sp.unlock.species}种</span>
+                  ${check.reqPower > 0 ? `<span style="color:${check.hasPower ? 'var(--green)' : '#c93356'}">⚡ 战力 ${fmtNum(check.power)}/${fmtNum(check.reqPower)}</span>` : ''}
                   <button class="sk-btn xs gold" data-unlock-spot="${sp.id}" ${check.ok ? '' : 'disabled'}>🔓 解锁钓点</button>
                 </div>
               `}
@@ -102,6 +106,11 @@ export function renderSpotsPanel(container, store, ui) {
     </div>
   `;
 
+  container.querySelector('#btn-spot-odds')?.addEventListener('click', () => {
+    sfxAudio.uiClick();
+    ui.openAnalytics?.('prob', { spotId: state.currentSpotId });
+  });
+
   container.querySelector('#btn-depth-down')?.addEventListener('click', () => {
     state.endlessDepth = Math.max(0, state.endlessDepth - 1);
     store.touch('depth', true);
@@ -132,13 +141,8 @@ export function renderSpotsPanel(container, store, ui) {
       state.unlockedSpots.push(sp.id);
       state.currentSpotId = sp.id;
       sfxAudio.fever();
-      const fx = window.SakugaFX;
-      if (fx) {
-        const r = b.getBoundingClientRect();
-        fx.burst(r.left + scrollX, r.top + scrollY, { r: 72 });
-        fx.sfx('don', r.left + scrollX, r.top + scrollY - 30, { size: 54 });
-      }
-      store.pushLog({ kind: 'special', text: `⛵ 解锁全新维度钓点：【${sp.name}】！额外获得 3 点天赋星辰！` });
+      store.emit('stage-fx', { type: 'spot-unlock', spotId: sp.id });
+      store.pushLog({ kind: 'special', text: `⛵ 解锁全新维度钓点：【${sp.name}】！额外获得 2 点天赋星辰！` });
       store.touch('spot-unlock', true);
       ui.refresh();
     });
@@ -162,13 +166,16 @@ export function renderSpotsPanel(container, store, ui) {
     b.addEventListener('click', () => {
       const bid = b.dataset.toggleBait;
       const idx = state.activeBaits.indexOf(bid);
+      let mounted = false;
       if (idx >= 0) {
         state.activeBaits.splice(idx, 1);
       } else {
         while (state.activeBaits.length >= maxBaits) state.activeBaits.shift();
         state.activeBaits.push(bid);
+        mounted = true;
       }
       sfxAudio.uiClick();
+      store.emit('stage-fx', { type: 'bait-change', baitId: bid, mounted });
       store.touch('bait-toggle', true);
       ui.refresh();
     });

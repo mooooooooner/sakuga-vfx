@@ -1,0 +1,1152 @@
+/* Koma Fishing Visual Analytics Hub — Page 1: 等级与成长进度 (Level, XP & Progression) */
+/* Strictly scoped with .lv-* prefix; uses shared tokens from analytics.css & game.css */
+
+.lv-page {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  width: 100%;
+  min-width: 0;
+  overflow: visible;
+}
+
+/* ─── Hero Angler License & Storm-Cloud XP Stage ─── */
+.lv-hero {
+  position: relative;
+  overflow: visible;
+  gap: 14px;
+  padding: 16px 18px 18px;
+  z-index: 2;
+}
+
+/* Decorative manga speed-ray backdrop contained inside its own clipped layer */
+.lv-hero-bg {
+  position: absolute;
+  inset: 0;
+  border-radius: 15px;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 0;
+}
+.lv-hero-bg::before {
+  content: "";
+  position: absolute;
+  inset: -40%;
+  background: repeating-conic-gradient(
+    from 14deg at 22% 48%,
+    rgba(255, 255, 255, 0.045) 0deg 6deg,
+    transparent 6deg 18deg
+  );
+  opacity: 0.9;
+}
+.lv-hero-bg::after {
+  content: "";
+  position: absolute;
+  right: -60px;
+  top: -70px;
+  width: 300px;
+  height: 300px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 95, 168, 0.28) 0%, rgba(124, 120, 245, 0.14) 44%, transparent 72%);
+}
+
+.lv-hero-topbar,
+.lv-hero-grid {
+  position: relative;
+  z-index: 2;
+}
+
+.lv-hero-topbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.lv-hero-id {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lv-hero-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lv-meta-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: 999px;
+  background: rgba(16, 13, 46, 0.48);
+  color: #f4f2ff;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+  backdrop-filter: blur(4px);
+}
+.lv-meta-pill strong {
+  color: #ffd152;
+  font-weight: 900;
+}
+
+.lv-hero-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr);
+  gap: 16px;
+  align-items: stretch;
+  overflow: visible;
+}
+
+/* ─── Left: Stylized Angler License Card ─── */
+.lv-license-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 15px 16px 14px;
+  border: 2.6px solid rgba(255, 255, 255, 0.24);
+  border-radius: 15px;
+  background:
+    radial-gradient(rgba(255, 255, 255, 0.08) 1px, transparent 1px) 0 0 / 10px 10px,
+    linear-gradient(155deg, rgba(255, 255, 255, 0.14) 0%, rgba(255, 255, 255, 0.05) 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.24);
+}
+
+.lv-license-main {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  min-width: 0;
+}
+
+.lv-avatar-wrap {
+  position: relative;
+  flex: none;
+  width: 92px;
+  height: 92px;
+}
+
+.lv-avatar-frame {
+  position: relative;
+  width: 92px;
+  height: 92px;
+  display: grid;
+  place-items: center;
+  border: 3px solid var(--ink);
+  border-radius: 20px;
+  background:
+    radial-gradient(rgba(124, 120, 245, 0.18) 1.2px, transparent 1.2px) 0 0 / 8px 8px,
+    linear-gradient(160deg, #ffffff 0%, #f1eeff 100%);
+  box-shadow: 4px 5px 0 var(--acc);
+  overflow: hidden;
+  transition: transform 0.2s cubic-bezier(0.22, 1.25, 0.36, 1);
+}
+.lv-avatar-frame:hover {
+  transform: rotate(-3deg) scale(1.04);
+}
+.lv-avatar-frame svg {
+  width: 78px;
+  height: 78px;
+  display: block;
+}
+
+.lv-tier-badge {
+  position: absolute;
+  right: -8px;
+  bottom: -6px;
+  min-width: 34px;
+  height: 28px;
+  padding: 0 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2.4px solid var(--ink);
+  border-radius: 8px;
+  background: var(--tier-col, #6b7294);
+  color: #fff;
+  font: italic 900 14px/1 "Avenir Next", "PingFang SC", sans-serif;
+  box-shadow: 2px 3px 0 var(--ink);
+  transform: skewX(-12deg);
+  letter-spacing: 0.02em;
+}
+.lv-tier-badge > span {
+  transform: skewX(12deg);
+}
+
+.lv-identity {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 0;
+  flex: 1;
+}
+
+.lv-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+.lv-rank-title {
+  margin: 0;
+  font: italic 900 20px/1.15 "Avenir Next", "PingFang SC", "Microsoft YaHei", sans-serif;
+  color: #fff;
+  letter-spacing: 0.01em;
+  text-shadow: 2px 2px 0 rgba(29, 26, 74, 0.72);
+}
+
+.lv-char-tag {
+  padding: 2px 7px;
+  border: 1.8px solid rgba(255, 255, 255, 0.45);
+  border-radius: 6px;
+  background: rgba(255, 209, 82, 0.2);
+  color: #ffe28a;
+  font-size: 10.5px;
+  font-weight: 900;
+  letter-spacing: 0.03em;
+}
+
+.lv-big-row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.lv-numeral {
+  font: italic 900 42px/0.95 "Avenir Next", "Nunito", "PingFang SC", sans-serif;
+  color: #ffffff;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 3.5px 4px 0 var(--acc), 6px 6px 0 rgba(16, 13, 46, 0.55);
+  transform: skewX(-8deg);
+  display: inline-block;
+  padding-right: 4px;
+}
+
+.lv-next-caption {
+  font-size: 12px;
+  font-weight: 800;
+  color: rgba(242, 239, 255, 0.9);
+}
+.lv-next-caption strong {
+  color: #ffd152;
+}
+
+.lv-identity-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 2px;
+}
+
+.lv-id-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1.8px solid var(--ink);
+  border-radius: 999px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 11px;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 rgba(29, 26, 74, 0.45);
+  max-width: 100%;
+}
+.lv-id-chip img {
+  width: 15px;
+  height: 15px;
+  object-fit: contain;
+  border-radius: 4px;
+  flex: none;
+}
+.lv-id-chip.set {
+  background: #fff4d2;
+  color: #7c4700;
+}
+.lv-id-chip.spot {
+  background: #ffe7f3;
+  color: #9e1257;
+}
+.lv-id-chip.power {
+  background: #e9f5ff;
+  color: #0e4a8a;
+}
+
+/* Rank Tier Ladder (I → II → ... → S+) */
+.lv-ladder-box {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 10px 12px;
+  border: 2px solid rgba(255, 255, 255, 0.2);
+  border-radius: 12px;
+  background: rgba(16, 13, 46, 0.42);
+}
+
+.lv-ladder-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11.5px;
+  font-weight: 800;
+  color: rgba(235, 232, 255, 0.88);
+}
+.lv-ladder-head strong {
+  color: #ffd152;
+}
+
+.lv-rank-ladder {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.lv-ladder-step {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  cursor: default;
+}
+
+.lv-ladder-node {
+  position: relative;
+  z-index: 2;
+  width: 100%;
+  max-width: 44px;
+  height: 22px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid rgba(255, 255, 255, 0.28);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(235, 232, 255, 0.52);
+  font: italic 900 10.5px/1 "Avenir Next", "PingFang SC", sans-serif;
+  transform: skewX(-10deg);
+  transition: transform 0.15s ease, background 0.2s ease, border-color 0.2s ease;
+}
+.lv-ladder-node > span {
+  transform: skewX(10deg);
+}
+.lv-ladder-step.is-done .lv-ladder-node {
+  background: #36d399;
+  border-color: var(--ink);
+  color: var(--ink);
+  box-shadow: 2px 2px 0 rgba(29, 26, 74, 0.55);
+}
+.lv-ladder-step.is-current .lv-ladder-node {
+  background: #ffd152;
+  border-color: var(--ink);
+  color: var(--ink);
+  box-shadow: 0 0 0 2.5px var(--acc), 2px 3px 0 var(--ink);
+  transform: skewX(-10deg) scale(1.1);
+}
+.lv-ladder-step:hover .lv-ladder-node {
+  transform: skewX(-10deg) translateY(-2px);
+}
+.lv-ladder-lv {
+  font-size: 9.5px;
+  font-weight: 800;
+  color: rgba(235, 232, 255, 0.62);
+  font-variant-numeric: tabular-nums;
+}
+.lv-ladder-step.is-current .lv-ladder-lv,
+.lv-ladder-step.is-done .lv-ladder-lv {
+  color: #fff;
+}
+
+/* ─── Right: Crisp White Paper Stage for <sakuga-progress> Storm Cloud ─── */
+.lv-xp-stage {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 13px 16px 14px;
+  border: 3px solid var(--ink);
+  border-radius: 15px;
+  background:
+    radial-gradient(rgba(124, 120, 245, 0.08) 1px, transparent 1px) 0 0 / 10px 10px,
+    #ffffff;
+  color: var(--ink);
+  box-shadow: 5px 6px 0 var(--acc);
+  overflow: visible;
+  z-index: 3;
+}
+
+.lv-xp-head {
+  position: relative;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lv-xp-title-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.lv-xp-title {
+  margin: 0;
+  font: italic 900 15px/1.15 "Avenir Next", "PingFang SC", sans-serif;
+  color: var(--ink);
+}
+
+/* CRITICAL: generous visible buffer so storm cloud, ゴゴゴゴ, ground line & pebbles NEVER clip */
+.lv-progress-zone {
+  position: relative;
+  z-index: 4;
+  padding: 30px 24px 4px;
+  margin: 0;
+  overflow: visible;
+  min-height: 206px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.lv-progress-zone sakuga-progress {
+  --sk-progress-width: 100%;
+  --sk-fill: #ff5fa8;
+  width: 100%;
+  display: block;
+  overflow: visible;
+}
+
+.lv-xp-telemetry {
+  position: relative;
+  z-index: 5;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lv-xp-pill {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 7px 10px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #f6f4ff;
+  box-shadow: 2px 2px 0 var(--soft);
+  min-width: 0;
+}
+.lv-xp-pill.hot {
+  background: #fff1f8;
+  box-shadow: 2px 2px 0 #ffc2de;
+}
+.lv-xp-pill.mint {
+  background: #ecfff7;
+  box-shadow: 2px 2px 0 #9eead0;
+}
+.lv-xp-pill-lbl {
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--dim);
+}
+.lv-xp-pill-val {
+  font: italic 900 13.5px/1.15 "Avenir Next", "PingFang SC", sans-serif;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ─── KPI Strip ─── */
+.lv-kpi-grid {
+  position: relative;
+  z-index: 1;
+}
+.lv-kpi-btn {
+  display: block;
+  width: 100%;
+  padding: 0;
+  margin: 0;
+  border: 0;
+  background: none;
+  text-align: left;
+  cursor: pointer;
+  border-radius: var(--sk-r, 15px);
+}
+.lv-kpi-btn:hover sakuga-stat {
+  filter: saturate(1.06);
+}
+.lv-kpi-btn:focus-visible {
+  outline: 2.5px solid var(--acc);
+  outline-offset: 3px;
+}
+
+/* ─── Dual Analytics Showcase (Line Chart + Donut) ─── */
+.lv-line-chart {
+  display: block;
+  width: 100%;
+}
+.lv-line-chart::part(frame) {
+  border: 0;
+  box-shadow: none;
+  padding: 2px 0 0;
+  background: transparent;
+}
+
+.lv-curve-highlights {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px;
+  margin-top: 2px;
+}
+
+.lv-hl-card {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 9px 11px;
+  border: 2.2px solid var(--ink);
+  border-radius: 11px;
+  background: #f8f7ff;
+  box-shadow: 3px 3px 0 var(--soft);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 0.1s ease, box-shadow 0.1s ease, background 0.12s ease;
+  min-width: 0;
+}
+.lv-hl-card:hover {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 var(--acc);
+  background: #fff;
+}
+.lv-hl-card.is-cur {
+  background: #f1efff;
+  box-shadow: 3px 3px 0 var(--pri);
+}
+.lv-hl-card.is-next {
+  background: #fff1f8;
+  box-shadow: 3px 3px 0 var(--acc);
+}
+.lv-hl-card.is-tp {
+  background: #fff9e6;
+  box-shadow: 3px 3px 0 var(--amber, #f2a429);
+}
+.lv-hl-tag {
+  font-size: 10.5px;
+  font-weight: 900;
+  color: var(--dim);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.lv-hl-lv {
+  font: italic 900 17px/1.1 "Avenir Next", "PingFang SC", sans-serif;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.lv-hl-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* TP Donut & 6-row source breakdown */
+.lv-donut-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 2px 0 6px;
+}
+
+.lv-tp-sources {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  border-top: 2px dashed rgba(116, 111, 163, 0.35);
+  padding-top: 10px;
+}
+
+.lv-tp-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 9px;
+  border: 1.9px solid var(--ink);
+  border-radius: 10px;
+  background: #ffffff;
+  box-shadow: 2px 2px 0 rgba(194, 189, 255, 0.72);
+  transition: transform 0.1s ease;
+}
+.lv-tp-row:hover {
+  transform: translateX(2px);
+}
+.lv-tp-row.is-zero {
+  opacity: 0.72;
+  border-style: dashed;
+  background: #faf9ff;
+  box-shadow: none;
+}
+
+.lv-tp-dot {
+  width: 11px;
+  height: 11px;
+  border: 2px solid var(--ink);
+  border-radius: 3.5px;
+  flex: none;
+}
+.lv-tp-dot.soft  { background: #c2bdff; }
+.lv-tp-dot.pri   { background: #7c78f5; }
+.lv-tp-dot.green { background: #38c98a; }
+.lv-tp-dot.amber { background: #ff9b54; }
+.lv-tp-dot.acc   { background: #ff5fa8; }
+.lv-tp-dot.cyan  { background: #4ecdc4; }
+
+.lv-tp-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.lv-tp-name-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.lv-tp-name {
+  font-size: 12px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.lv-tp-desc {
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--dim);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-tp-mini-bar {
+  width: 100%;
+  height: 5px;
+  border-radius: 999px;
+  background: #efedff;
+  overflow: hidden;
+}
+.lv-tp-mini-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.3s ease;
+}
+.lv-tp-mini-fill.soft  { background: #9b95f5; }
+.lv-tp-mini-fill.pri   { background: #7c78f5; }
+.lv-tp-mini-fill.green { background: #24b47e; }
+.lv-tp-mini-fill.amber { background: #f2a429; }
+.lv-tp-mini-fill.acc   { background: #ff5fa8; }
+.lv-tp-mini-fill.cyan  { background: #2eb5c4; }
+
+.lv-tp-val {
+  padding: 2px 7px;
+  border: 1.8px solid var(--ink);
+  border-radius: 7px;
+  background: #f5f3ff;
+  font: italic 900 12.5px/1.15 "Avenir Next", "PingFang SC", sans-serif;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+  white-space: nowrap;
+}
+.lv-tp-row:not(.is-zero) .lv-tp-val {
+  background: #fff4d2;
+  color: #8f4f00;
+}
+
+/* ─── Milestones Roadmap ─── */
+.lv-milestones {
+  gap: 11px;
+}
+
+.lv-ms-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 11px 13px;
+  border: 2.4px solid var(--ink);
+  border-radius: 13px;
+  background: #ffffff;
+  box-shadow: 3px 4px 0 var(--soft);
+  min-width: 0;
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.lv-ms-card:hover {
+  transform: translateY(-2px);
+  box-shadow: 4px 6px 0 var(--ink);
+}
+.lv-ms-card.tone-pri   { box-shadow: 3px 4px 0 #b8b3ff; }
+.lv-ms-card.tone-green { box-shadow: 3px 4px 0 #8ee5c1; }
+.lv-ms-card.tone-amber { box-shadow: 3px 4px 0 #ffd17d; }
+.lv-ms-card.tone-acc   { box-shadow: 3px 4px 0 #ffa9d0; }
+
+.lv-ms-top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.lv-ms-title-wrap {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+.lv-ms-icon {
+  width: 28px;
+  height: 28px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 8px;
+  background: #f5f3ff;
+  font-size: 14px;
+  flex: none;
+}
+.lv-ms-title {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--ink);
+  line-height: 1.2;
+}
+.lv-ms-reward {
+  flex: none;
+  padding: 1px 6px;
+  border: 1.8px solid var(--ink);
+  border-radius: 6px;
+  background: #ffd152;
+  color: var(--ink);
+  font: italic 900 10px/1.25 "Avenir Next", "PingFang SC", sans-serif;
+  transform: skewX(-10deg);
+  white-space: nowrap;
+}
+
+.lv-ms-nums {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.lv-ms-cur {
+  font: italic 900 15.5px/1.1 "Avenir Next", "PingFang SC", sans-serif;
+  color: var(--ink);
+}
+.lv-ms-rem {
+  font-size: 11px;
+  font-weight: 800;
+  color: #b51b68;
+  white-space: nowrap;
+}
+
+/* ─── Next Dimensional Spot Unlock Banner ─── */
+.lv-next-spot {
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+  padding: 13px;
+  border: 2.6px solid var(--ink);
+  border-radius: 15px;
+  background:
+    radial-gradient(rgba(124, 120, 245, 0.08) 1px, transparent 1px) 0 0 / 9px 9px,
+    #ffffff;
+  box-shadow: 4px 5px 0 var(--ink);
+}
+.lv-next-spot.is-ready {
+  background:
+    radial-gradient(rgba(36, 180, 126, 0.12) 1px, transparent 1px) 0 0 / 9px 9px,
+    #f2fff9;
+  box-shadow: 4px 5px 0 #24b47e;
+}
+.lv-next-spot.is-all-done {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding: 16px 20px;
+  background:
+    radial-gradient(rgba(242, 164, 41, 0.16) 1.2px, transparent 1.2px) 0 0 / 10px 10px,
+    linear-gradient(115deg, #fff9e3 0%, #fff0f8 55%, #f0efff 100%);
+  box-shadow: 5px 6px 0 var(--acc);
+}
+
+.lv-spot-thumb {
+  position: relative;
+  border: 2.5px solid var(--ink);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #1d1a4a;
+  min-height: 142px;
+  box-shadow: 3px 3px 0 var(--soft);
+}
+.lv-spot-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.lv-spot-thumb-badge {
+  position: absolute;
+  left: 8px;
+  top: 8px;
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: var(--ink);
+  color: #ffd152;
+  font: italic 900 10.5px/1.2 "Avenir Next", sans-serif;
+  transform: skewX(-10deg);
+}
+.lv-spot-thumb-state {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  padding: 2px 8px;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 900;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+.lv-spot-thumb-state.ok {
+  background: #36d399;
+}
+
+.lv-spot-body {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lv-spot-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.lv-spot-name {
+  margin: 0;
+  font: italic 900 17px/1.15 "Avenir Next", "PingFang SC", sans-serif;
+  color: var(--ink);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lv-spot-en {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--dim);
+  font-style: normal;
+}
+.lv-spot-sub {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--dim);
+}
+
+.lv-req-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 9px 12px;
+}
+
+.lv-req-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.lv-req-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.lv-req-label {
+  color: var(--ink);
+  white-space: nowrap;
+}
+.lv-req-nums {
+  color: var(--dim);
+  white-space: nowrap;
+}
+.lv-req-item.is-met .lv-req-nums {
+  color: #0e7a50;
+  font-weight: 900;
+}
+
+.lv-all-done-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.lv-all-done-ico {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 2.5px solid var(--ink);
+  border-radius: 13px;
+  background: #ffd152;
+  font-size: 24px;
+  box-shadow: 3px 3px 0 var(--ink);
+  flex: none;
+}
+
+/* ─── Bottom Row: Pity Trackers & Codex Progress ─── */
+.lv-pity-list {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.lv-pity-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 2.2px solid var(--ink);
+  border-radius: 12px;
+  background: #faf9ff;
+  box-shadow: 3px 3px 0 var(--soft);
+  transition: transform 0.1s ease, box-shadow 0.15s ease;
+}
+.lv-pity-card:hover {
+  transform: translateY(-1px);
+}
+.lv-pity-card.is-active {
+  background: #fff4f9;
+  box-shadow: 3px 4px 0 var(--acc);
+  animation: lvGlowPulse 1.8s ease-in-out infinite;
+}
+@keyframes lvGlowPulse {
+  0%, 100% { border-color: var(--ink); }
+  50% { border-color: #ff3377; }
+}
+
+.lv-pity-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.lv-pity-title-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.lv-pity-ico {
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ink);
+  border-radius: 7px;
+  background: #fff;
+  font-size: 13.5px;
+  flex: none;
+}
+.lv-pity-label {
+  font-size: 12.5px;
+  font-weight: 900;
+  color: var(--ink);
+}
+.lv-pity-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 1.5px 8px;
+  border: 1.8px solid var(--ink);
+  border-radius: 999px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 10.5px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.lv-pity-status.is-active {
+  background: var(--acc);
+  color: #fff;
+}
+
+.lv-pity-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.lv-pity-nums {
+  color: var(--ink);
+  font-weight: 900;
+  white-space: nowrap;
+}
+
+/* Right: Six-Spot Codex Bar Chart + Compact Mini Chips */
+.lv-codex-chart {
+  --sk-chart-h: 158px;
+  display: block;
+  width: 100%;
+}
+
+.lv-codex-chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+  padding-top: 6px;
+  border-top: 2px dashed rgba(116, 111, 163, 0.35);
+}
+
+.lv-codex-chip {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 7px 9px;
+  border: 2px solid var(--ink);
+  border-radius: 10px;
+  background: #fff;
+  box-shadow: 2px 2px 0 var(--soft);
+  text-align: left;
+  cursor: pointer;
+  min-width: 0;
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
+}
+.lv-codex-chip:hover {
+  transform: translateY(-1px);
+  box-shadow: 3px 3px 0 var(--pri);
+}
+.lv-codex-chip.is-locked {
+  background: #f6f5fc;
+  border-style: dashed;
+  box-shadow: none;
+  opacity: 0.78;
+}
+.lv-codex-chip-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+}
+.lv-codex-chip-name {
+  font-size: 11.5px;
+  font-weight: 900;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.lv-codex-dot {
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid var(--ink);
+  border-radius: 50%;
+  flex: none;
+}
+.lv-codex-chip-meta {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 10.5px;
+  font-weight: 800;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.lv-codex-chip-meta span strong {
+  color: var(--ink);
+}
+
+/* ─── Responsive Breakpoints ─── */
+@media (max-width: 1120px) {
+  .lv-hero-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 860px) {
+  .lv-next-spot {
+    grid-template-columns: 1fr;
+  }
+  .lv-spot-thumb {
+    min-height: 160px;
+    max-height: 200px;
+  }
+  .lv-codex-chips {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width: 600px) {
+  .lv-license-main {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .lv-numeral {
+    font-size: 36px;
+  }
+  .lv-xp-telemetry,
+  .lv-curve-highlights,
+  .lv-req-grid {
+    grid-template-columns: 1fr;
+  }
+  .lv-progress-zone {
+    padding: 28px 10px 4px;
+  }
+  .lv-ladder-lv {
+    display: none;
+  }
+  .lv-codex-chips {
+    grid-template-columns: 1fr;
+  }
+}

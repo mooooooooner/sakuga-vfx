@@ -137,6 +137,9 @@ export class GameStore {
     };
     this._listeners = new Map();
     this._saveTimer = null;
+    this._immediateSaveTimer = null;
+    this._saveInFlight = false;
+    this._saveQueued = false;
     this._dirty = false;
     this._cachedStats = null;
   }
@@ -165,7 +168,15 @@ export class GameStore {
     this.invalidateStats();
     this._dirty = true;
     this.emit('change', { reason });
-    if (immediateSave) this.saveNow();
+    if (immediateSave) this._scheduleSave();
+  }
+
+  _scheduleSave() {
+    if (this._immediateSaveTimer) return;
+    this._immediateSaveTimer = setTimeout(() => {
+      this._immediateSaveTimer = null;
+      if (this._dirty) this.saveNow();
+    }, 300);
   }
 
   pushLog(entry) {
@@ -198,10 +209,27 @@ export class GameStore {
   }
 
   async saveNow() {
+    if (this._immediateSaveTimer) {
+      clearTimeout(this._immediateSaveTimer);
+      this._immediateSaveTimer = null;
+    }
+    if (this._saveInFlight) {
+      this._saveQueued = true;
+      return;
+    }
+    this._saveInFlight = true;
     this._dirty = false;
-    const ts = await saveGameState(this.state);
-    this.state.lastSavedAt = ts;
-    this.emit('saved', { ts });
+    try {
+      const ts = await saveGameState(this.state);
+      this.state.lastSavedAt = ts;
+      this.emit('saved', { ts });
+    } finally {
+      this._saveInFlight = false;
+      if (this._saveQueued) {
+        this._saveQueued = false;
+        this.saveNow();
+      }
+    }
   }
 
   async importState(rawObj) {

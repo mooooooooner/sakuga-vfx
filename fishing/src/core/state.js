@@ -2,6 +2,7 @@
 
 import { loadGameState, saveGameState, clearGameState } from './storage.js';
 import { computeStats } from './economy.js';
+import { SPOT_MAP } from '../data/spots.js';
 
 export const SCHEMA_VERSION = 1;
 
@@ -92,49 +93,101 @@ export function createInitialState() {
   };
 }
 
+function isPlainObj(v) {
+  return !!v && typeof v === 'object' && !Array.isArray(v);
+}
+
+function safeNonNeg(v, fallback = 0) {
+  const n = Number(v);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+export function createInitialRuntime() {
+  return {
+    feverEnergy: 0, // 0..100
+    feverActive: false,
+    feverTimer: 0,
+    chronoActive: false,
+    chronoTimer: 0,
+    frenzyActive: false,
+    frenzyTimer: 0,
+    riftActive: false,
+    riftTimer: 0,
+    radarBuffCasts: 0,
+    quantumScanCasts: 0,
+    gildReady: false,
+    overclockStacks: 0,
+    overclockDecay: 0,
+    mangaPanelActive: false,
+    mangaPanelTimer: 0,
+    recentLog: [],
+  };
+}
+
 function mergeWithDefaults(saved) {
   const base = createInitialState();
-  if (!saved || typeof saved !== 'object') return base;
+  if (!isPlainObj(saved)) return base;
+  const eq = isPlainObj(saved.equipped) ? saved.equipped : {};
+  const ch = isPlainObj(saved.chests) ? saved.chests : {};
+  const bt = isPlainObj(saved.baits) ? saved.baits : {};
+  const cnt = isPlainObj(saved.counters) ? saved.counters : {};
+  const sts = isPlainObj(saved.stats) ? saved.stats : {};
+  const unlocked = Array.isArray(saved.unlockedSpots)
+    ? saved.unlockedSpots.filter((id) => !!SPOT_MAP[id])
+    : [];
+  const validSpots = unlocked.length ? [...new Set(['spot1', ...unlocked])] : ['spot1'];
+  const spotId = SPOT_MAP[saved.currentSpotId] && validSpots.includes(saved.currentSpotId)
+    ? saved.currentSpotId
+    : validSpots[0];
+
+  const mergedChests = { ...base.chests };
+  for (const k of Object.keys(mergedChests)) mergedChests[k] = Math.floor(safeNonNeg(ch[k], base.chests[k]));
+  const mergedBaits = { ...base.baits };
+  for (const k of Object.keys(mergedBaits)) mergedBaits[k] = Math.floor(safeNonNeg(bt[k], base.baits[k]));
+  const mergedCounters = { ...base.counters };
+  for (const k of Object.keys(mergedCounters)) mergedCounters[k] = Math.floor(safeNonNeg(cnt[k], 0));
+  const mergedStats = { ...base.stats };
+  for (const k of Object.keys(mergedStats)) mergedStats[k] = safeNonNeg(sts[k], 0);
+
   return {
     ...base,
     ...saved,
-    equipped: { ...base.equipped, ...(saved.equipped || {}) },
-    chests: { ...base.chests, ...(saved.chests || {}) },
-    baits: { ...base.baits, ...(saved.baits || {}) },
-    spirits: { ...(saved.spirits || {}) },
+    coins: safeNonNeg(saved.coins, 0),
+    totalCoinsEarned: safeNonNeg(saved.totalCoinsEarned, 0),
+    dust: safeNonNeg(saved.dust, 0),
+    crystals: Math.floor(safeNonNeg(saved.crystals, 0)),
+    spiritEggs: Math.floor(safeNonNeg(saved.spiritEggs, 0)),
+    endlessDepth: Math.max(0, Math.min(200, Math.floor(safeNonNeg(saved.endlessDepth, 0)))),
+    idleDelaySec: Math.max(0, Math.min(60, safeNonNeg(saved.idleDelaySec, 5))),
+    currentSpotId: spotId,
+    character: saved.character === 'mecha' ? 'mecha' : 'neko',
+    equipped: {
+      rod: isPlainObj(eq.rod) ? eq.rod : null,
+      reel: isPlainObj(eq.reel) ? eq.reel : null,
+      line: isPlainObj(eq.line) ? eq.line : null,
+      bobber: isPlainObj(eq.bobber) ? eq.bobber : null,
+      hook: isPlainObj(eq.hook) ? eq.hook : null,
+      hat: isPlainObj(eq.hat) ? eq.hat : null,
+      creel: isPlainObj(eq.creel) ? eq.creel : null,
+    },
+    chests: mergedChests,
+    baits: mergedBaits,
+    spirits: isPlainObj(saved.spirits) ? { ...saved.spirits } : {},
     activeSpirits: Array.isArray(saved.activeSpirits) ? saved.activeSpirits.slice(0, 3) : [],
-    talents: { ...(saved.talents || {}) },
-    codex: { ...(saved.codex || {}) },
-    counters: { ...base.counters, ...(saved.counters || {}) },
-    stats: { ...base.stats, ...(saved.stats || {}) },
-    unlockedSpots: Array.isArray(saved.unlockedSpots) && saved.unlockedSpots.length ? saved.unlockedSpots : ['spot1'],
-    inventory: Array.isArray(saved.inventory) ? saved.inventory : [],
-    activeBaits: Array.isArray(saved.activeBaits) ? saved.activeBaits : [],
+    talents: isPlainObj(saved.talents) ? { ...saved.talents } : {},
+    codex: isPlainObj(saved.codex) ? { ...saved.codex } : {},
+    counters: mergedCounters,
+    stats: mergedStats,
+    unlockedSpots: validSpots,
+    inventory: Array.isArray(saved.inventory) ? saved.inventory.filter(isPlainObj) : [],
+    activeBaits: Array.isArray(saved.activeBaits) ? saved.activeBaits.filter((id) => typeof id === 'string') : [],
   };
 }
 
 export class GameStore {
   constructor() {
     this.state = createInitialState();
-    this.runtime = {
-      feverEnergy: 0, // 0..100
-      feverActive: false,
-      feverTimer: 0,
-      chronoActive: false,
-      chronoTimer: 0,
-      frenzyActive: false,
-      frenzyTimer: 0,
-      riftActive: false,
-      riftTimer: 0,
-      radarBuffCasts: 0,
-      quantumScanCasts: 0,
-      gildReady: false,
-      overclockStacks: 0,
-      overclockDecay: 0,
-      mangaPanelActive: false,
-      mangaPanelTimer: 0,
-      recentLog: [],
-    };
+    this.runtime = createInitialRuntime();
     this._listeners = new Map();
     this._saveTimer = null;
     this._immediateSaveTimer = null;
@@ -232,8 +285,13 @@ export class GameStore {
     }
   }
 
+  resetRuntime() {
+    this.runtime = createInitialRuntime();
+  }
+
   async importState(rawObj) {
     this.state = mergeWithDefaults(rawObj);
+    this.resetRuntime();
     this.invalidateStats();
     await this.saveNow();
     this.emit('change', { reason: 'import' });
@@ -242,9 +300,7 @@ export class GameStore {
   async hardReset() {
     await clearGameState();
     this.state = createInitialState();
-    this.runtime.recentLog = [];
-    this.runtime.feverEnergy = 0;
-    this.runtime.feverActive = false;
+    this.resetRuntime();
     this.invalidateStats();
     await this.saveNow();
     this.emit('change', { reason: 'reset' });

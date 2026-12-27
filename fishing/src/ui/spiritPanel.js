@@ -59,7 +59,7 @@ export function renderSpiritPanel(container, store, ui) {
                 </div>
                 <div class="spirit-size-row" style="margin-top:2px">
                   <span class="size-badge ${prof.sizeCls}">${prof.sizeLabel} ${prof.stageScale.toFixed(2)}×</span>
-                  <span>冷却 ${sp.cooldownSec}s</span>
+                  <span>冷却 ${(sp.cooldownSec * (store.stats?.spiritCdMult || 1)).toFixed(1)}s</span>
                 </div>
                 <div style="font-size:12px;color:#e08a00;font-weight:900;margin-top:2px">
                   ${owned ? `${'★'.repeat(stars)}${'☆'.repeat(5 - stars)}` : '未孵化'}

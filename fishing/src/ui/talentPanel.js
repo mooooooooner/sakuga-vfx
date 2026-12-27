@@ -51,8 +51,10 @@ export function renderTalentPanel(container, store, ui) {
   const check = canInvest(state, sel, avail);
   const branchMeta = TALENT_BRANCHES[sel.branch];
 
-  const vbW = 880 / zoom;
-  const vbH = 550 / zoom;
+  const BASE_VB_W = 940;
+  const BASE_VB_H = 600;
+  const vbW = BASE_VB_W / zoom;
+  const vbH = BASE_VB_H / zoom;
   const vbX = viewX - vbW / 2;
   const vbY = viewY - vbH / 2;
 
@@ -108,12 +110,12 @@ export function renderTalentPanel(container, store, ui) {
       : '';
 
     return `
-      <g class="t-node" data-tid="${n.id}" style="cursor:pointer">
+      <g class="t-node" data-tid="${n.id}" role="button" tabindex="0" aria-label="${esc(n.name)} ${rank}/${n.maxRank}" style="cursor:pointer">
         ${halo}
         ${selRing}
         ${shape}
         <text x="${n.x}" y="${n.y + 4}" text-anchor="middle" fill="#ffffff" font-size="${n.keystone ? 11.5 : 10}" font-weight="900">${rank}/${n.maxRank}</text>
-        <text x="${n.x}" y="${n.y + r + 15}" text-anchor="middle" fill="${unlocked || isSel ? '#ffffff' : '#b7b2e8'}" font-size="11" font-weight="800" paint-order="stroke" stroke="#0f0b2c" stroke-width="3">${esc(n.name.replace('基石：', '★'))}</text>
+        <text x="${n.x}" y="${n.y + r + 17}" text-anchor="middle" fill="${unlocked || isSel ? '#ffffff' : '#c6c2f0'}" font-size="11" font-weight="800" paint-order="stroke" stroke="#0f0b2c" stroke-width="3.2">${esc(n.name.replace('基石：', '★'))}</text>
       </g>`;
   }).join('');
 
@@ -149,10 +151,10 @@ export function renderTalentPanel(container, store, ui) {
         <circle cx="0" cy="0" r="235" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="1.2" />
         ${starsSvg}
         <!-- Branch Region Labels -->
-        <text x="-305" y="-238" fill="#ff949e" font-size="14" font-weight="900" paint-order="stroke" stroke="#0c0922" stroke-width="3">🔥 狂澜钓艺</text>
-        <text x="210" y="-238" fill="#ffd97d" font-size="14" font-weight="900" paint-order="stroke" stroke="#0c0922" stroke-width="3">💎 宝藏猎手</text>
-        <text x="-305" y="254" fill="#7be0ff" font-size="14" font-weight="900" paint-order="stroke" stroke="#0c0922" stroke-width="3">🤖 异界自动</text>
-        <text x="210" y="254" fill="#d8a8ff" font-size="14" font-weight="900" paint-order="stroke" stroke="#0c0922" stroke-width="3">👁️ 旧日之眼</text>
+        <text x="-345" y="-250" fill="#ff949e" font-size="14" font-weight="900" paint-order="stroke" stroke="#0c0922" stroke-width="3">🔥 狂澜钓艺</text>
+        <text x="230" y="-250" fill="#ffd97d" font-size="14" font-weight="900" paint-order="stroke" stroke="#0c0922" stroke-width="3">💎 宝藏猎手</text>
+        <text x="-345" y="266" fill="#7be0ff" font-size="14" font-weight="900" paint-order="stroke" stroke="#0c0922" stroke-width="3">🤖 异界自动</text>
+        <text x="230" y="266" fill="#d8a8ff" font-size="14" font-weight="900" paint-order="stroke" stroke="#0c0922" stroke-width="3">👁️ 旧日之眼</text>
         ${edgesSvg}
         ${nodesSvg}
       </svg>
@@ -176,11 +178,18 @@ export function renderTalentPanel(container, store, ui) {
   `;
 
   container.querySelectorAll('.t-node').forEach((gEl) => {
-    gEl.addEventListener('click', (e) => {
+    const selectNode = (e) => {
       e.stopPropagation();
       selectedId = gEl.dataset.tid;
       sfxAudio.uiClick();
       renderTalentPanel(container, store, ui);
+    };
+    gEl.addEventListener('click', selectNode);
+    gEl.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        selectNode(e);
+      }
     });
   });
 
@@ -189,12 +198,17 @@ export function renderTalentPanel(container, store, ui) {
   let dragging = false;
   let lastX = 0, lastY = 0;
 
+  const applyViewBox = () => {
+    const nw = BASE_VB_W / zoom, nh = BASE_VB_H / zoom;
+    svg.setAttribute('viewBox', `${viewX - nw / 2} ${viewY - nh / 2} ${nw} ${nh}`);
+  };
+
   wrap.addEventListener('pointerdown', (e) => {
     if (e.target.closest('.t-node')) return;
     dragging = true;
     lastX = e.clientX;
     lastY = e.clientY;
-    wrap.setPointerCapture(e.pointerId);
+    wrap.setPointerCapture?.(e.pointerId);
   });
   wrap.addEventListener('pointermove', (e) => {
     if (!dragging) return;
@@ -204,15 +218,15 @@ export function renderTalentPanel(container, store, ui) {
     lastY = e.clientY;
     viewX = Math.max(-220, Math.min(220, viewX - dx * (1.2 / zoom)));
     viewY = Math.max(-160, Math.min(160, viewY - dy * (1.2 / zoom)));
-    const nw = 840 / zoom, nh = 520 / zoom;
-    svg.setAttribute('viewBox', `${viewX - nw / 2} ${viewY - nh / 2} ${nw} ${nh}`);
+    applyViewBox();
   });
-  wrap.addEventListener('pointerup', () => { dragging = false; });
+  const endDrag = () => { dragging = false; };
+  wrap.addEventListener('pointerup', endDrag);
+  wrap.addEventListener('pointercancel', endDrag);
   wrap.addEventListener('wheel', (e) => {
     e.preventDefault();
     zoom = Math.max(0.72, Math.min(1.55, zoom + (e.deltaY < 0 ? 0.1 : -0.1)));
-    const nw = 840 / zoom, nh = 520 / zoom;
-    svg.setAttribute('viewBox', `${viewX - nw / 2} ${viewY - nh / 2} ${nw} ${nh}`);
+    applyViewBox();
   }, { passive: false });
 
   container.querySelector('#btn-t-center')?.addEventListener('click', () => {
@@ -221,6 +235,8 @@ export function renderTalentPanel(container, store, ui) {
   });
 
   container.querySelector('#btn-t-respec')?.addEventListener('click', () => {
+    if (spentPts <= 0) return;
+    if (typeof window.confirm === 'function' && !window.confirm(`确认免费洗点？将返还已投入的 ${spentPts} 点星点。`)) return;
     store.state.talents = {};
     sfxAudio.uiClick();
     store.touch('talent-respec', true);

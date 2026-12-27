@@ -536,6 +536,7 @@ export function createStatsPage({ store, loop, telemetry, ui, hub, opts }) {
         if (store.state.stats) store.state.stats.totalPats = (store.state.stats.totalPats || 0) + 1;
         loop?.onUserPetInteraction?.();
         store.invalidateStats?.();
+        store.touch?.('calm-pat', false);
         refreshAll(false);
         hub?.liveUpdate?.(true);
       }
@@ -559,7 +560,7 @@ export function createStatsPage({ store, loop, telemetry, ui, hub, opts }) {
       return `
         <div class="st-gear-slot r-${esc(item.rarity || 'common')}" title="${esc(name)} · T${safeNum(item.tier, 1)} Lv.${safeNum(item.level, 1)} · 战力 ${fmtNum(pwr)}">
           <span class="st-gear-tier">T${safeNum(item.tier, 1)}</span>
-          <img src="${esc(gearAssetPath(item.setId, item.slot))}" alt="${esc(slot.name)}" onerror="this.style.visibility='hidden'">
+          <img src="${esc(gearAssetPath(item.setId, item.slot))}" alt="${esc(slot.name)}">
           <span class="st-gear-meta">Lv.${safeNum(item.level, 1)}</span>
         </div>`;
     }).join('');
@@ -574,14 +575,14 @@ export function createStatsPage({ store, loop, telemetry, ui, hub, opts }) {
       ? spiritIds.map((id) => {
           const sp = SPIRIT_MAP[id];
           const stars = state.spirits?.[id]?.stars || 1;
-          return `<span class="st-loadout-pill" title="${esc(sp.name)} ${stars}★"><img src="${esc(sp.img)}" alt="" onerror="this.style.display='none'">${esc(sp.name)} ${stars}★</span>`;
+          return `<span class="st-loadout-pill" title="${esc(sp.name)} ${stars}★"><img src="${esc(sp.img)}" alt="">${esc(sp.name)} ${stars}★</span>`;
         }).join('')
       : `<span class="st-loadout-pill">无出战精灵</span>`;
 
     const baitHtml = activeBaits.length
       ? activeBaits.map((bid) => {
           const b = BAIT_MAP[bid];
-          return `<span class="st-loadout-pill" title="${esc(b.name)} 剩余 ${fmtNum(state.baits?.[bid] || 0)}"><img src="${esc(b.img)}" alt="" onerror="this.style.display='none'">${esc(b.name)} ×${fmtNum(state.baits?.[bid] || 0)}</span>`;
+          return `<span class="st-loadout-pill" title="${esc(b.name)} 剩余 ${fmtNum(state.baits?.[bid] || 0)}"><img src="${esc(b.img)}" alt="">${esc(b.name)} ×${fmtNum(state.baits?.[bid] || 0)}</span>`;
         }).join('')
       : `<span class="st-loadout-pill">未挂载鱼饵</span>`;
 
@@ -942,20 +943,23 @@ export function createStatsPage({ store, loop, telemetry, ui, hub, opts }) {
           `;
         }
       } else {
-        lastBuffMode = 'active';
-        buffZoneEl.innerHTML = `
-          <div class="st-buff-grid">
-            ${activeBuffs.map((b) => `
-              <div class="st-buff-card" style="--bf-col:${b.col};--bf-bg:${b.bg}">
-                <div class="st-buff-top">
-                  <span class="st-buff-name">${b.icon} ${esc(b.name)}</span>
-                  <span class="st-buff-timer">${esc(b.timer)}</span>
+        const buffSig = 'active:' + activeBuffs.map((b) => `${b.name}:${b.timer}:${b.desc}`).join('|');
+        if (lastBuffMode !== buffSig) {
+          lastBuffMode = buffSig;
+          buffZoneEl.innerHTML = `
+            <div class="st-buff-grid">
+              ${activeBuffs.map((b) => `
+                <div class="st-buff-card" style="--bf-col:${b.col};--bf-bg:${b.bg}">
+                  <div class="st-buff-top">
+                    <span class="st-buff-name">${b.icon} ${esc(b.name)}</span>
+                    <span class="st-buff-timer">${esc(b.timer)}</span>
+                  </div>
+                  <div class="st-buff-desc">${esc(b.desc)}</div>
                 </div>
-                <div class="st-buff-desc">${esc(b.desc)}</div>
-              </div>
-            `).join('')}
-          </div>
-        `;
+              `).join('')}
+            </div>
+          `;
+        }
       }
     }
 
@@ -982,7 +986,7 @@ export function createStatsPage({ store, loop, telemetry, ui, hub, opts }) {
           const isFull = entry.req >= 7;
           return `
             <div class="st-set-card ${isFull ? 'is-full' : ''}" style="--set-col:${esc(col)}">
-              <img class="st-set-emblem" src="${esc(setEmblemPath(entry.setId))}" alt="${esc(def?.name || '')}" onerror="this.style.visibility='hidden'">
+              <img class="st-set-emblem" src="${esc(setEmblemPath(entry.setId))}" alt="${esc(def?.name || '')}">
               <div class="st-set-body">
                 <div class="st-set-head">
                   <span class="st-set-name">${esc(def?.name || entry.setId)}</span>

@@ -2335,8 +2335,9 @@ export function createSetRenderer() {
 
     if (eventType === 'cast') {
       const tip = getTipPos(ctx);
-      const tx = payload?.x ?? (payload?.xNorm != null ? payload.xNorm * W : tip.x + 120 * sc);
-      const ty = payload?.y ?? (payload?.yNorm != null ? payload.yNorm * H : tip.y + 80 * sc);
+      const ln = payload?.line;
+      const tx = payload?.x ?? (payload?.xNorm != null ? payload.xNorm * W : (ln?.xNorm != null ? ln.xNorm * W : tip.x + 120 * sc));
+      const ty = payload?.y ?? (payload?.yNorm != null ? payload.yNorm * H : (ln?.yNorm != null ? ln.yNorm * H : tip.y + 80 * sc));
       const ang = Math.atan2(ty - tip.y, tx - tip.x);
 
       pushBounded(castFx, {

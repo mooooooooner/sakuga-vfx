@@ -59,7 +59,7 @@ const MAX_CATCH_BURSTS = 5;
 const MAX_MANGA_CUTS = 2;
 const MAX_CUBES = 28;
 const MAX_SPLATTERS = 14;
-const MANGA_DUR = 3.6;
+const MANGA_DUR = 4.2;
 
 // Helper to keep all arrays strictly bounded
 function pushBounded(arr, item, maxLen) {
@@ -328,8 +328,10 @@ function drawComicStar(g, x, y, r, fill = PAL.gold, outline = PAL.ink, rot = 0, 
  */
 function drawHalftoneGradient(g, x, y, w, h, color, spacing = 10, maxR = 3.2, dir = 'down', alpha = 0.35) {
   if (alpha <= 0.01 || w <= 2 || h <= 2 || spacing < 4) return;
-  const cols = Math.min(28, Math.ceil(w / spacing));
-  const rows = Math.min(18, Math.ceil(h / spacing));
+  const cols = Math.max(1, Math.min(28, Math.ceil(w / spacing)));
+  const rows = Math.max(1, Math.min(18, Math.ceil(h / spacing)));
+  const stepX = w / cols;
+  const stepY = h / rows;
 
   g.save();
   g.globalAlpha *= clamp(alpha, 0, 1);
@@ -351,9 +353,9 @@ function drawHalftoneGradient(g, x, y, w, h, color, spacing = 10, maxR = 3.2, di
       }
       const rad = maxR * strength;
       if (rad < 0.65) continue;
-      const stagger = (r % 2) * spacing * 0.5;
-      const px = x + c * spacing + stagger;
-      const py = y + r * spacing;
+      const stagger = (r % 2) * stepX * 0.5;
+      const px = x + c * stepX + stagger;
+      const py = y + r * stepY;
       if (px > x + w) continue;
       g.moveTo(px + rad, py);
       g.arc(px, py, rad, 0, TAU);
@@ -1223,11 +1225,12 @@ export function createSetRenderer() {
     const dist = Math.hypot(x1 - x0, y1 - y0);
     if (dist < 1) return;
 
+    const isBite = phase === 'bite' || phase === 'biting';
     const ten = clamp(tension, 0, 1);
     const sagFactor = (phase === 'flying' || phase === 'casting' ? 0.08 * (1 - castFrac) : 0.16) * (1 - ten * 0.88);
     // Subtle anime "on-twos" vibration tremor when taut or biting
     const step = Math.floor(t * 14);
-    const vibAmp = (phase === 'bite' ? 5.5 : 0) + ten * 3.8;
+    const vibAmp = (isBite ? 5.5 : 0) + ten * 3.8;
     const vibX = (hash2(step, 3.1) - 0.5) * vibAmp;
     const vibY = (hash2(7.7, step) - 0.5) * vibAmp;
 
@@ -1241,7 +1244,7 @@ export function createSetRenderer() {
     // 1. Offset red & cyan genga pencil registration double-lines (Spider-Verse feel!)
     const perpX = -(y1 - y0) / dist;
     const perpY = (x1 - x0) / dist;
-    const split = 2.0 + ten * 2.4 + (phase === 'bite' ? 1.8 : 0);
+    const split = 2.0 + ten * 2.4 + (isBite ? 1.8 : 0);
 
     g.globalAlpha = 0.52;
     g.strokeStyle = PAL.cyan;
@@ -1282,7 +1285,7 @@ export function createSetRenderer() {
     g.stroke();
 
     // 4. Thin incandescent golden highlight fleck core on tension/bite
-    if (ten > 0.25 || phase === 'bite') {
+    if (ten > 0.25 || isBite) {
       g.strokeStyle = PAL.goldCore;
       g.lineWidth = 1.0 + ten * 0.6;
       g.globalAlpha = 0.65 + 0.35 * Math.sin(t * 28);
@@ -1299,7 +1302,7 @@ export function createSetRenderer() {
     // 5. Drifting animation-pencil timing dots & miniature keyframe diamonds sliding to bobber!
     const beadCount = 5;
     for (let i = 0; i < beadCount; i++) {
-      const u = (i / beadCount + t * (phase === 'bite' ? 1.1 : 0.42)) % 1;
+      const u = (i / beadCount + t * (isBite ? 1.1 : 0.42)) % 1;
       const [bx, by] = quadPt(x0, y0, mx, my, x1, y1, u);
       const env = Math.sin(u * Math.PI);
       if (i % 2 === 0) {
@@ -1332,7 +1335,7 @@ export function createSetRenderer() {
   // ─── drawBobber ──────────────────────────────────────────────────────────
   function drawBobber(g, x, y, opts = {}) {
     const { t = 0, phase = 'wait', waitProgress = 0 } = opts;
-    const isBite = phase === 'bite';
+    const isBite = phase === 'bite' || phase === 'biting';
     const wp = clamp(waitProgress, 0, 1);
     const pulse = 1 + Math.sin(t * (isBite ? 22 : 5.2)) * (isBite ? 0.18 : 0.06);
     const baseR = (22 + (isBite ? 5 : 0)) * pulse;

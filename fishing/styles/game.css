@@ -3,7 +3,7 @@
   --bg: #f6f5fd;
   --paper: #ffffff;
   --ink: #1d1a4a;
-  --dim: #746fa3;
+  --dim: #565082;
   --soft: #c2bdff;
   --pri: #7c78f5;
   --acc: #ff5fa8;
@@ -54,8 +54,8 @@ button, select, input, textarea { font: inherit; color: inherit; }
 .sk-btn:disabled { opacity: 0.48; cursor: not-allowed; }
 .sk-btn.sm { padding: 5px 10px; font-size: 12.5px; border-radius: 10px; }
 .sk-btn.xs { padding: 3px 8px; font-size: 11.5px; border-radius: 8px; border-width: 2px; box-shadow: 2px 2px 0 var(--soft); }
-.sk-btn.hot { background: var(--acc); color: #fff; box-shadow: 3px 4px 0 var(--ink); }
-.sk-btn.pri { background: var(--pri); color: #fff; box-shadow: 3px 4px 0 var(--ink); }
+.sk-btn.hot { background: #ef3f8f; color: #fff; box-shadow: 3px 4px 0 var(--ink); }
+.sk-btn.pri { background: #5a54e8; color: #fff; box-shadow: 3px 4px 0 var(--ink); }
 .sk-btn.gold { background: #ffd152; color: var(--ink); box-shadow: 3px 4px 0 var(--ink); }
 .sk-btn.green { background: #36d399; color: var(--ink); box-shadow: 3px 4px 0 var(--ink); }
 .sk-btn.dark { background: var(--ink); color: #fff; box-shadow: 3px 4px 0 var(--acc); }
@@ -101,15 +101,14 @@ button, select, input, textarea { font: inherit; color: inherit; }
   letter-spacing: -0.01em;
 }
 .sub-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 3px; font-size: 11.5px; }
-.spot-pill, .lv-pill, .epm-pill {
+.spot-pill {
   padding: 2px 8px;
   border-radius: 999px;
   border: 1.8px solid var(--ink);
   font-weight: 800;
+  background: #ffe4f1;
+  color: #a6145d;
 }
-.spot-pill { background: #ffe4f1; color: #b51b68; }
-.lv-pill { background: #ebe9ff; color: var(--ink); }
-.epm-pill { background: #fff4d2; color: #9c5b00; }
 
 .resource-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .res-chip {
@@ -189,7 +188,9 @@ button, select, input, textarea { font: inherit; color: inherit; }
   position: absolute;
   inset: 0 auto 0 0;
   width: 0%;
-  background: linear-gradient(90deg, #ff9b54, #ff5fa8, #9f4dff);
+  background: linear-gradient(90deg, #ff9b54, #ff3f8f, #9f4dff, #ff9b54);
+  background-size: 200% 100%;
+  animation: feverFlow 2.2s linear infinite;
   transition: width 0.16s ease;
 }
 .fever-label {
@@ -716,9 +717,181 @@ body.has-modal canvas.sakuga-fx {
 }
 @media (max-width: 560px) {
   .app-shell { padding: 8px 10px 20px; }
+  .top-hud { padding: 8px 10px; gap: 6px; }
+  .brand-titles h1 { font-size: 15px; }
+  .stage-bar { left: 6px; right: 6px; bottom: 6px; flex-wrap: nowrap; gap: 5px; }
+  .fever-meter { flex: 1 1 auto; width: auto; min-width: 84px; max-width: 138px; height: 26px; }
+  .fever-label { font-size: 10px; }
+  .stage-btns { display: flex; gap: 4px; flex-shrink: 0; }
+  .stage-btns .sk-btn.sm { padding: 4px 7px; font-size: 11px; }
   .doll-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .deck-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .chest-grid, .spirit-grid, .bait-grid { grid-template-columns: 1fr; }
   .spot-card { grid-template-columns: 1fr; }
   .spot-thumb { width: 100%; height: 110px; }
+}
+
+img.pb-img-miss { visibility: hidden; }
+
+:is(button, a, select, input, [role="button"], [tabindex]):focus-visible {
+  outline: 3px solid #2b6ef5;
+  outline-offset: 2px;
+}
+
+/* ─── Spring Tab Panel Entry & Active Bait Polish ─── */
+.deck-body.panel-enter {
+  animation: panelSpringIn 0.24s cubic-bezier(0.22, 1.32, 0.36, 1);
+}
+@keyframes panelSpringIn {
+  from { opacity: 0.35; transform: translateY(10px) scale(0.985); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.bait-card.is-on {
+  background: linear-gradient(135deg, #eefcff 0%, #f5f0ff 100%);
+  border-color: #2fb8ff;
+  box-shadow: 3px 3px 0 var(--ink);
+}
+
+@keyframes feverFlow {
+  0% { background-position: 0% 50%; }
+  100% { background-position: 200% 50%; }
+}
+
+/* ─── Interactive Anime Chest Reveal Modal Sequence ─── */
+.chest-reveal-stage {
+  text-align: center;
+  position: relative;
+}
+.chest-hero-wrap {
+  position: relative;
+  width: 140px;
+  height: 116px;
+  margin: 0 auto 4px;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+}
+.chest-hero-closed,
+.chest-hero-open {
+  position: relative;
+  z-index: 2;
+  width: 104px;
+  height: 104px;
+  object-fit: contain;
+}
+.chest-hero-open { display: none; }
+.chest-reveal-stage.is-revealed .chest-hero-closed { display: none; }
+.chest-reveal-stage.is-revealed .chest-hero-open {
+  display: block;
+  animation: chestPopOpen 0.38s cubic-bezier(0.22, 1.55, 0.36, 1);
+}
+.chest-reveal-stage.is-shaking .chest-hero-closed {
+  animation: chestChargeShake 0.42s ease-in-out;
+  filter: drop-shadow(0 0 14px var(--chest-glow, #ffd84d));
+}
+.chest-burst-rays {
+  position: absolute;
+  inset: -26px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(
+    from 0deg,
+    var(--chest-glow, #ffd84d) 0deg 14deg,
+    transparent 14deg 30deg
+  );
+  opacity: 0;
+  pointer-events: none;
+  z-index: 0;
+}
+.chest-reveal-stage.is-revealed .chest-burst-rays {
+  opacity: 0.28;
+  animation: raysSpin 8s linear infinite, raysPop 0.45s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+.chest-burst-flash {
+  position: absolute;
+  inset: -34px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ffffff 0%, var(--chest-glow, #ffd84d) 36%, transparent 72%);
+  opacity: 0;
+  pointer-events: none;
+  z-index: 3;
+}
+.chest-reveal-stage.is-revealed .chest-burst-flash {
+  animation: burstFlash 0.42s ease-out;
+}
+.chest-reveal-title { margin: 4px 0; }
+.chest-reveal-stage.is-shaking .loot-grid,
+.chest-reveal-stage.is-shaking .chest-reveal-sub,
+.chest-reveal-stage.is-shaking .chest-reveal-actions {
+  opacity: 0;
+  transform: translateY(10px) scale(0.95);
+  pointer-events: none;
+}
+.chest-reveal-stage.is-revealed .loot-card {
+  animation: lootCardPop 0.34s cubic-bezier(0.22, 1.48, 0.36, 1) backwards;
+  animation-delay: calc(var(--card-i, 0) * 42ms);
+}
+.loot-card.is-shiny-loot {
+  position: relative;
+  overflow: hidden;
+}
+.loot-card.is-shiny-loot::after {
+  content: "";
+  position: absolute;
+  inset: -30% -60%;
+  background: linear-gradient(115deg, transparent 36%, rgba(255, 255, 255, 0.65) 50%, transparent 64%);
+  transform: translateX(-80%);
+  animation: raritySheen 2.4s ease-in-out infinite;
+  pointer-events: none;
+}
+
+@keyframes chestChargeShake {
+  0%   { transform: scale(1) rotate(0deg); }
+  18%  { transform: scale(1.06, 0.92) rotate(-8deg); }
+  36%  { transform: scale(0.94, 1.08) rotate(9deg); }
+  54%  { transform: scale(1.12, 0.88) rotate(-11deg); }
+  72%  { transform: scale(0.92, 1.12) rotate(12deg); }
+  88%  { transform: scale(1.18, 0.80) rotate(-4deg); }
+  100% { transform: scale(1.22, 0.78) rotate(0deg); }
+}
+@keyframes chestPopOpen {
+  0%   { transform: scale(0.55, 1.35) translateY(8px); }
+  55%  { transform: scale(1.14, 0.90) translateY(-6px); }
+  100% { transform: scale(1, 1) translateY(0); }
+}
+@keyframes raysPop {
+  from { transform: scale(0.2) rotate(-25deg); opacity: 0.75; }
+  to   { transform: scale(1) rotate(0deg); opacity: 0.28; }
+}
+@keyframes raysSpin {
+  from { transform: rotate(0deg); }
+  to   { transform: rotate(360deg); }
+}
+@keyframes burstFlash {
+  0%   { transform: scale(0.25); opacity: 0.95; }
+  100% { transform: scale(1.65); opacity: 0; }
+}
+@keyframes lootCardPop {
+  from { opacity: 0; transform: translateY(14px) scale(0.72) rotate(-3deg); }
+  to   { opacity: 1; transform: translateY(0) scale(1) rotate(0deg); }
+}
+@keyframes raritySheen {
+  0%, 35% { transform: translateX(-80%); }
+  80%, 100% { transform: translateX(80%); }
+}
+
+/* ─── Reduced Motion Accessibility ─── */
+@media (prefers-reduced-motion: reduce) {
+  .deck-body.panel-enter,
+  .fever-fill,
+  .chest-reveal-stage.is-shaking .chest-hero-closed,
+  .chest-reveal-stage.is-revealed .chest-hero-open,
+  .chest-reveal-stage.is-revealed .chest-burst-rays,
+  .chest-reveal-stage.is-revealed .chest-burst-flash,
+  .chest-reveal-stage.is-revealed .loot-card,
+  .loot-card.is-shiny-loot::after,
+  .talent-node-pulse,
+  .modal-box {
+    animation: none !important;
+  }
 }

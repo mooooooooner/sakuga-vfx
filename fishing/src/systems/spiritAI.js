@@ -67,9 +67,18 @@ export class SpiritStageController {
   constructor(store) {
     this.store = store;
     this.entities = [];
+    this._syncSig = '';
   }
 
-  sync() {
+  _buildSyncSig() {
+    const activeIds = this.store.state.activeSpirits || [];
+    return activeIds.map((id) => `${id}:${this.store.state.spirits[id]?.stars || 0}`).join('|');
+  }
+
+  sync(force = false) {
+    const sig = this._buildSyncSig();
+    if (!force && sig === this._syncSig) return;
+    this._syncSig = sig;
     const activeIds = this.store.state.activeSpirits || [];
     const oldMap = new Map(this.entities.map((e) => [e.id, e]));
     this.entities = activeIds
@@ -101,7 +110,7 @@ export class SpiritStageController {
   }
 
   step(dt, loop) {
-    this.sync();
+    this.sync(false);
     const stats = this.store.stats;
     const cdFactor = (stats.spiritCdMult || 1) * (stats.cdMult || 1);
 
@@ -122,12 +131,7 @@ export class SpiritStageController {
     }
   }
 
-  /**
-   * Handles player clicking directly on a deployed spirit on the canvas!
-   * Returns the poked entity or null if click missed / on cooldown.
-   */
   interactAt(px, py, loop) {
-    // Check largest/frontmost entities cleanly
     for (let i = this.entities.length - 1; i >= 0; i--) {
       const ent = this.entities[i];
       if (!ent.screenX && !ent.screenY) continue;
@@ -161,6 +165,7 @@ export class SpiritStageController {
           ent.cd = Math.max(0.3, ent.cd - 2.5);
           const tinyDust = Math.max(1, Math.round(1 + ent.stars * 0.6));
           this.store.state.dust += tinyDust;
+          this.store.touch('spirit-poke-dust');
           effect = 'gear';
         } else if (ent.id === 'chrono_moth') {
           ent.cd = Math.max(0.3, ent.cd - 3.5);
@@ -231,6 +236,7 @@ export class SpiritStageController {
         this.store.state.dust += dustGain;
         this.store.state.coins += coinGain;
         this.store.state.totalCoinsEarned += coinGain;
+        this.store.emit('bonus-coins', { amount: coinGain, source: 'clockwork_finch' });
         this.store.touch('spirit-bottle');
         emitEvt('spirit-bottle', { dustGain, coinGain });
         break;

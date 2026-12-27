@@ -412,29 +412,53 @@ export function calcFishValue(catchObj, stats, spotId = null) {
   return Math.max(1, Math.round(raw));
 }
 
-export function calcExpectedEPM(state, stats) {
+export function calcExpectedEPM(state, stats, runtime = {}) {
   const spot = SPOT_MAP[state.currentSpotId] || SPOT_MAP.spot1;
   const pool = FISH_BY_SPOT[spot.id] || [];
   const luck = Math.min(3.5, Math.max(0, stats.luckAdd || 0));
+  const crownBonus = Math.min(0.75, Math.max(0, stats.crownAdd || 0));
+  const exp = 1.55 - crownBonus * 0.35;
+  const thresh = Math.max(0.88, 0.982 - crownBonus * 0.12);
+  const natCrown = Math.max(0, Math.min(1, 1 - Math.pow(thresh, 1 / exp)));
+  const forcedCrown = Math.max(0, Math.min(1, stats.forcedCrownChance || 0));
+  const totalCrown = 1 - (1 - natCrown) * (1 - forcedCrown);
+  const avgWeight = 0.85 + 0.45 * ((1 - forcedCrown) * (1 / (1 + exp)) + forcedCrown * 0.97);
+  const avgCrownMult = 1 + totalCrown * (0.55 + (stats.crownValueAdd || 0));
+  const overchargeMult = stats.visualTags?.has('thunderstorm') ? 1.22 : 1.0;
+
   let sumW = 0;
   let weightedVal = 0;
   for (const f of pool) {
     const rIdx = RARITY_ORDER.indexOf(f.rarity);
     const w = f.dropWeight * (rIdx >= 2 ? 1 + luck * 0.35 * (rIdx - 1) : 1);
     sumW += w;
-    weightedVal += w * spot.baseValue * f.valueMult * RARITY_META[f.rarity].mult * 1.12 * stats.valueMult;
+    weightedVal += w * spot.baseValue * f.valueMult * RARITY_META[f.rarity].mult * avgWeight * avgCrownMult * overchargeMult * stats.valueMult;
   }
   const avgFishVal = sumW > 0 ? weightedVal / sumW : spot.baseValue;
   const effSpd = Math.max(0.6, stats.effectiveSpeed);
   const overheadSec = 1.35 / Math.sqrt(effSpd);
   const cycleSec = Math.max(1.45, spot.baseCastTime / effSpd + overheadSec);
   const parallelLines = 1
-    + (stats.extraBobbers || 0) * 0.75
+    + (stats.extraBobbers || 0) * 0.78
     + (stats.ghostClones || 0) * 0.25
     + (stats.mechaHelper ? 0.35 : 0);
-  const catchesPerMin = (60 / cycleSec) * parallelLines * (1 + stats.multiChance * 0.75) * (stats.splitMultiplier || 1);
+  const procBonusPerCast = 1
+    + (stats.multiChance || 0)
+    + (stats.chainHookChance || 0) * 2.5
+    + (stats.extraFishChance || 0)
+    + (stats.chainMin > 0 ? (stats.chainMin + (stats.chainMax || stats.chainMin)) * 0.5 : 0)
+    + (stats.cannonBonusFish > 0 ? 0.30 : 0)
+    + (stats.doubleCastChance || 0) * 0.55;
+  const periodicCpm = (stats.orbitalSec > 0 ? (60 / stats.orbitalSec) * 5 : 0)
+    + (stats.tornadoSec > 0 ? 60 / stats.tornadoSec : 0)
+    + (stats.tentacleSec > 0 ? 60 / stats.tentacleSec : 0)
+    + (stats.mangaPanelSec > 0 ? (60 / stats.mangaPanelSec) * 4 : 0);
+  const catchesPerMin = (60 / cycleSec) * parallelLines * procBonusPerCast * (stats.splitMultiplier || 1) + periodicCpm;
   const coinsPerMin = catchesPerMin * avgFishVal;
-  const effChestChance = Math.min(0.12, spot.chestDropRate * stats.chestRateMult);
+  const radarMult = (runtime.radarBuffCasts || 0) > 0 ? 1.85 : 1.0;
+  const effChestChance = runtime.frenzyActive
+    ? 0.25
+    : Math.min(0.18, spot.chestDropRate * stats.chestRateMult * radarMult);
   const chestsPerMin = catchesPerMin * effChestChance;
   return { catchesPerMin, coinsPerMin, chestsPerMin, cycleSec };
 }

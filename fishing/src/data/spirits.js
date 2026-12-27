@@ -94,7 +94,7 @@ export const SPIRITS = [
     color: '#2be3ff',
     cooldownSec: 24.0,
     role: '变异叠加',
-    desc: '漂浮自转发出全息网格射线，使下一次渔获变异概率 ×3.2，并有概率复制双份！',
+    desc: '漂浮自转发出全息网格射线，使下一次渔获变异概率 ×5，并有 55% 概率复制双份！',
     starBonusDesc: '每升 1★ 常驻变异率 +8%，稀有权重 +6%',
     passive: (stars) => ({ variantMult: 1 + stars * 0.08, luckAdd: stars * 0.06 }),
     skillTag: 'quantum_scan',

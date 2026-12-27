@@ -112,21 +112,33 @@ function drawTaperedWindRibbon(g, pts, widths, opts = {}) {
     rightY[i] = pts[i][1] - ny * hw;
   }
 
-  const p = new Path2D();
-  p.moveTo(leftX[0], leftY[0]);
-  for (let i = 1; i < n; i++) {
-    const mx = (leftX[i - 1] + leftX[i]) * 0.5;
-    const my = (leftY[i - 1] + leftY[i]) * 0.5;
-    p.quadraticCurveTo(leftX[i - 1], leftY[i - 1], mx, my);
-  }
-  p.lineTo(leftX[n - 1], leftY[n - 1]);
-  for (let i = n - 1; i >= 1; i--) {
-    const mx = (rightX[i] + rightX[i - 1]) * 0.5;
-    const my = (rightY[i] + rightY[i - 1]) * 0.5;
-    p.quadraticCurveTo(rightX[i], rightY[i], mx, my);
-  }
-  p.lineTo(rightX[0], rightY[0]);
-  p.closePath();
+  const traceOuter = () => {
+    g.beginPath();
+    g.moveTo(leftX[0], leftY[0]);
+    for (let i = 1; i < n; i++) {
+      const mx = (leftX[i - 1] + leftX[i]) * 0.5;
+      const my = (leftY[i - 1] + leftY[i]) * 0.5;
+      g.quadraticCurveTo(leftX[i - 1], leftY[i - 1], mx, my);
+    }
+    g.lineTo(leftX[n - 1], leftY[n - 1]);
+    for (let i = n - 1; i >= 1; i--) {
+      const mx = (rightX[i] + rightX[i - 1]) * 0.5;
+      const my = (rightY[i] + rightY[i - 1]) * 0.5;
+      g.quadraticCurveTo(rightX[i], rightY[i], mx, my);
+    }
+    g.lineTo(rightX[0], rightY[0]);
+    g.closePath();
+  };
+
+  const traceEdgeBand = (frac) => {
+    g.beginPath();
+    g.moveTo(leftX[0], leftY[0]);
+    for (let i = 1; i < n; i++) g.lineTo(leftX[i], leftY[i]);
+    for (let i = n - 1; i >= 0; i--) {
+      g.lineTo(lerp(leftX[i], rightX[i], frac), lerp(leftY[i], rightY[i], frac));
+    }
+    g.closePath();
+  };
 
   g.save();
   g.lineJoin = 'round';
@@ -138,7 +150,8 @@ function drawTaperedWindRibbon(g, pts, widths, opts = {}) {
     g.globalCompositeOperation = 'lighter';
     g.fillStyle = PAL.aqua;
     g.globalAlpha = baseAlpha * 0.24;
-    g.fill(p);
+    traceOuter();
+    g.fill();
     g.restore();
   }
 
@@ -147,44 +160,28 @@ function drawTaperedWindRibbon(g, pts, widths, opts = {}) {
     g.globalAlpha = baseAlpha;
     g.strokeStyle = outline;
     g.lineWidth = lw * 1.9;
-    g.stroke(p);
+    traceOuter();
+    g.stroke();
   }
 
   // Two-tone cel body: shadow base, shifted sunlit ribbon core
   g.save();
-  g.clip(p);
+  traceOuter();
+  g.clip();
   g.globalAlpha = baseAlpha;
   g.fillStyle = shade;
-  g.fill(p);
+  g.fill();
 
   g.fillStyle = fill;
-  const lit = new Path2D();
-  lit.moveTo(leftX[0], leftY[0]);
-  for (let i = 1; i < n; i++) {
-    lit.lineTo(leftX[i], leftY[i]);
-  }
-  for (let i = n - 1; i >= 0; i--) {
-    const cx = lerp(leftX[i], rightX[i], 0.58);
-    const cy = lerp(leftY[i], rightY[i], 0.58);
-    lit.lineTo(cx, cy);
-  }
-  lit.closePath();
-  g.fill(lit);
+  traceEdgeBand(0.58);
+  g.fill();
 
   // Crisp luminous rim band hugging the sunlit edge
   if (rim) {
-    const rimPath = new Path2D();
-    rimPath.moveTo(leftX[0], leftY[0]);
-    for (let i = 1; i < n; i++) {
-      rimPath.lineTo(leftX[i], leftY[i]);
-    }
-    for (let i = n - 1; i >= 0; i--) {
-      rimPath.lineTo(lerp(leftX[i], rightX[i], 0.24), lerp(leftY[i], rightY[i], 0.24));
-    }
-    rimPath.closePath();
     g.fillStyle = rim;
     g.globalAlpha = baseAlpha * 0.92;
-    g.fill(rimPath);
+    traceEdgeBand(0.24);
+    g.fill();
   }
 
   g.restore();
@@ -194,7 +191,8 @@ function drawTaperedWindRibbon(g, pts, widths, opts = {}) {
     g.globalAlpha = baseAlpha * 0.85;
     g.strokeStyle = outline;
     g.lineWidth = lw;
-    g.stroke(p);
+    traceOuter();
+    g.stroke();
   }
 
   // Delicate center speed-current crease line tracing the silk flow

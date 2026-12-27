@@ -3,7 +3,7 @@
   /* Sync Sakuga custom-element tokens cleanly to the game palette */
   --sk-card: #ffffff;
   --sk-ink: #1d1a4a;
-  --sk-dim: #746fa3;
+  --sk-dim: #565082;
   --sk-soft: #c2bdff;
   --sk-pri: #7c78f5;
   --sk-acc: #ff5fa8;
@@ -150,10 +150,11 @@
   border-radius: 999px;
   font-size: 10px;
   font-weight: 900;
-  background: var(--acc);
+  background: #d92678;
   color: #fff;
   border: 1.4px solid var(--ink);
 }
+.an-tab-badge[hidden] { display: none !important; }
 .an-tab.is-active .an-tab-badge {
   background: #ffd152;
   color: var(--ink);
@@ -177,6 +178,10 @@
   font-weight: 800;
   color: #0e6f48;
 }
+.an-live-pill.is-paused {
+  background: #fff4d6;
+  color: #8a4b00;
+}
 .an-live-dot {
   width: 8px;
   height: 8px;
@@ -184,6 +189,10 @@
   background: #24b47e;
   border: 1.5px solid var(--ink);
   animation: anPulseDot 1.5s ease-in-out infinite;
+}
+.an-live-pill.is-paused .an-live-dot {
+  background: #d97706;
+  animation: none;
 }
 @keyframes anPulseDot {
   0%, 100% { transform: scale(1); opacity: 1; }
@@ -292,8 +301,8 @@
   white-space: nowrap;
 }
 .an-stamp > span { transform: skewX(10deg); display: inline-flex; align-items: center; gap: 3px; }
-.an-stamp.pri   { background: var(--pri); color: #fff; box-shadow: 2px 2px 0 var(--ink); }
-.an-stamp.acc   { background: var(--acc); color: #fff; box-shadow: 2px 2px 0 var(--ink); }
+.an-stamp.pri   { background: #544fd6; color: #fff; box-shadow: 2px 2px 0 var(--ink); }
+.an-stamp.acc   { background: #d92678; color: #fff; box-shadow: 2px 2px 0 var(--ink); }
 .an-stamp.gold  { background: #ffd152; color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
 .an-stamp.green { background: #36d399; color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
 .an-stamp.dark  { background: var(--ink); color: #ffd152; box-shadow: 2px 2px 0 var(--acc); }
@@ -410,4 +419,14 @@
   .an-grid-6, .an-grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .an-panel { padding: 12px 13px; }
   .an-tab { padding: 6px 10px; font-size: 12px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .analytics-shell,
+  .an-live-dot,
+  .analytics-shell * {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+  }
 }

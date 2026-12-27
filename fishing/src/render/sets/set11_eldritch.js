@@ -617,7 +617,7 @@ function drawColossalEye(g, ex, ey, rx, ry, t, state, waterTop, sc) {
   g.save();
   // Clip softly to underwater domain so the giant eye lurks eerily beneath the waves
   g.beginPath();
-  g.rect(0, waterTop + 1, g.canvas ? g.canvas.width || 4000 : 4000, 4000);
+  g.rect(0, waterTop + 1, 4000, 4000);
   g.clip();
 
   // 1. Deep abyssal water shadow pool framing the lurking horror
@@ -1027,7 +1027,7 @@ export function createSetRenderer() {
     const W = ctx?.W || 960;
     const H = ctx?.H || 540;
     const sc = ctx?.actorScale ?? 1;
-    const waterTop = (ctx?.waterY ?? 0.62) * H;
+    const waterTop = ctx?.waterY != null ? (ctx.waterY > 1.5 ? ctx.waterY : ctx.waterY * H) : H * 0.62;
     const tc = ctx?.tierCount ?? lastTier;
     lastTier = tc;
 
@@ -1046,7 +1046,7 @@ export function createSetRenderer() {
     const activeLine = ctx?.lines?.[0];
     if (activeLine && typeof activeLine.xNorm === 'number') {
       targetX = activeLine.xNorm * W;
-      targetY = (activeLine.yNorm ?? ctx?.waterY ?? 0.62) * H;
+      targetY = activeLine.yNorm != null ? activeLine.yNorm * H : waterTop;
     } else if (ctx?.pointer && typeof ctx.pointer.x === 'number') {
       targetX = ctx.pointer.x * W;
       targetY = (ctx.pointer.y ?? 0.5) * H;
@@ -1327,7 +1327,7 @@ export function createSetRenderer() {
       waitProgress = 0,
     } = opts;
 
-    const isBite = phase === 'bite';
+    const isBite = phase === 'bite' || phase === 'biting';
     const wp = clamp(Number(waitProgress) || 0, 0, 1);
     const pulse = 0.5 + 0.5 * Math.sin(t * (isBite ? 12 : 3.4));
     const haloR = (21 + wp * 6 + (isBite ? 7 : 0)) + pulse * 2.5;
@@ -1470,7 +1470,7 @@ export function createSetRenderer() {
 
     const t = ctx?.t ?? time;
     const sc = ctx?.actorScale ?? 1;
-    const waterTop = (ctx?.waterY ?? 0.62) * H;
+    const waterTop = ctx?.waterY != null ? (ctx.waterY > 1.5 ? ctx.waterY : ctx.waterY * H) : H * 0.62;
 
     // ── 2pc+: Colossal slowly-blinking golden eldritch eye lurking underwater ──
     const eyeX = W * 0.68;
@@ -1589,7 +1589,7 @@ export function createSetRenderer() {
     const tc = ctx?.tierCount ?? lastTier;
     const dockX = ctx?.dockX ?? W * 0.22;
     const dockY = ctx?.dockY ?? H * 0.58;
-    const waterTop = (ctx?.waterY ?? 0.62) * H;
+    const waterTop = ctx?.waterY != null ? (ctx.waterY > 1.5 ? ctx.waterY : ctx.waterY * H) : H * 0.62;
 
     // ── 1. Brief cast rift sparks ──
     for (let i = 0; i < castRifts.length; i++) {
@@ -1906,12 +1906,13 @@ export function createSetRenderer() {
     const W = ctx?.W || 960;
     const H = ctx?.H || 540;
     const sc = ctx?.actorScale ?? 1;
-    const waterTop = (ctx?.waterY ?? 0.62) * H;
+    const waterTop = ctx?.waterY != null ? (ctx.waterY > 1.5 ? ctx.waterY : ctx.waterY * H) : H * 0.62;
+    const waterNorm = waterTop / Math.max(1, H);
     const vfx = ctx?.vfx;
 
     if (eventType === 'tentacle-grab') {
       const xNorm = clamp(payload?.xNorm ?? payload?.line?.xNorm ?? 0.62, 0.32, 0.90);
-      const yNorm = clamp(payload?.yNorm ?? ctx?.waterY ?? 0.62, 0.35, 0.92);
+      const yNorm = clamp(payload?.yNorm ?? waterNorm, 0.35, 0.92);
       const gx = xNorm * W;
       const gy = waterTop + 6 * sc;
 
@@ -2053,7 +2054,7 @@ export function createSetRenderer() {
 
     if (eventType === 'bite') {
       const xNorm = clamp(payload?.xNorm ?? payload?.line?.xNorm ?? 0.62, 0.12, 0.94);
-      const yNorm = clamp(payload?.yNorm ?? payload?.line?.yNorm ?? ctx?.waterY ?? 0.62, 0.25, 0.94);
+      const yNorm = clamp(payload?.yNorm ?? payload?.line?.yNorm ?? waterNorm, 0.25, 0.94);
       const bx = xNorm * W;
       const by = yNorm * H;
 
@@ -2084,7 +2085,7 @@ export function createSetRenderer() {
 
     if (eventType === 'catch') {
       const xNorm = clamp(payload?.xNorm ?? payload?.line?.xNorm ?? 0.62, 0.10, 0.95);
-      const yNorm = clamp(payload?.yNorm ?? payload?.line?.yNorm ?? ctx?.waterY ?? 0.62, 0.15, 0.95);
+      const yNorm = clamp(payload?.yNorm ?? payload?.line?.yNorm ?? waterNorm, 0.15, 0.95);
       const cx = xNorm * W;
       const cy = yNorm * H;
 

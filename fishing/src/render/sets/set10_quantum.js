@@ -1721,12 +1721,12 @@ export function createSetRenderer() {
       const xNorm = clamp(payload?.xNorm ?? payload?.catchObj?.xNorm ?? 0.62, 0.1, 0.95);
       const yNorm = clamp(payload?.yNorm ?? payload?.catchObj?.yNorm ?? 0.72, 0.1, 0.95);
       const tier = payload?.tier ?? payload?.catchObj?.species?.tier ?? 1;
-      const isQuantumLeap = !!(payload?.isQuantumLeap || payload?.quantumLeap || payload?.catchObj?.quantumLeaped);
+      const isQuantumLeap = !!(payload?.leaped || payload?.isQuantumLeap || payload?.quantumLeap || payload?.catchObj?.leaped || payload?.catchObj?.quantumLeaped);
       const cx = xNorm * W;
       const cy = yNorm * H;
 
-      // Dramatic 7pc leap-upgrade shimmer when catching high-tier fish!
-      const willLeap = tierCount >= 7 && (isQuantumLeap || tier >= 4);
+      // Only trigger dramatic leap shimmer when actually leaping (quantum-leap event owns full leap burst!)
+      const willLeap = false;
 
       // Crisp 'pon' / 'don' kanji stamp on tier 3+ catches (leap owns the headline 'don' when triggered)
       let kanjiWord = null;

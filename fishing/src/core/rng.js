@@ -36,11 +36,17 @@ export function rollFish(spotId, stats, opts = {}) {
   });
 
   // Quantum 7-piece leap or Volt 7-piece upgrade
+  let upgraded = false;
+  let leaped = false;
   if (opts.upgradeTiers > 0) {
     const curIdx = RARITY_ORDER.indexOf(species.rarity);
     const targetIdx = Math.min(RARITY_ORDER.length - 1, curIdx + opts.upgradeTiers);
     const better = pool.filter((f) => RARITY_ORDER.indexOf(f.rarity) >= targetIdx);
-    if (better.length) species = better[Math.floor(Math.random() * better.length)];
+    if (better.length) {
+      species = better[Math.floor(Math.random() * better.length)];
+      if (opts.upgradeTiers >= 2) leaped = true;
+      else upgraded = true;
+    }
   }
 
   // Weight & Crown Giant roll (~1.1% base, scaling smoothly up to ~6-8% with crownAdd gear/talents/bait)
@@ -49,9 +55,11 @@ export function rollFish(spotId, stats, opts = {}) {
   let u = Math.pow(Math.random(), 1.55 - crownBonus * 0.35);
   const crownThresh = Math.max(0.88, 0.982 - crownBonus * 0.12);
   let isCrown = u >= crownThresh;
+  let forcedCrown = false;
   if (opts.forceCrown || (stats.forcedCrownChance && Math.random() < stats.forcedCrownChance)) {
     isCrown = true;
-    u = 0.94 + Math.random() * 0.08;
+    forcedCrown = true;
+    u = Math.min(1.0, 0.94 + Math.random() * 0.06);
   }
   const weight = minW + (maxW - minW) * u;
 
@@ -70,10 +78,14 @@ export function rollFish(spotId, stats, opts = {}) {
   }
 
   // Sakuga 4pc / Eldritch 7pc direct mutation overrides
+  let sakugaKeyframed = false;
+  let eldritchMutated = false;
   if (variant.id === 'normal' && stats.sakugaVariantChance && Math.random() < stats.sakugaVariantChance) {
     variant = VARIANTS.find((v) => v.id === 'sakuga');
+    sakugaKeyframed = true;
   } else if (variant.id === 'normal' && stats.eldritchMutateChance && Math.random() < stats.eldritchMutateChance) {
     variant = VARIANTS.find((v) => v.id === 'eldritch');
+    eldritchMutated = true;
   }
 
   return {
@@ -84,6 +96,11 @@ export function rollFish(spotId, stats, opts = {}) {
     spotId,
     gilded: !!opts.gilded,
     overcharged: !!opts.overcharged,
+    upgraded,
+    leaped,
+    forcedCrown,
+    sakugaKeyframed,
+    eldritchMutated,
   };
 }
 

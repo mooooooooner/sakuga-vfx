@@ -547,7 +547,7 @@ export function createLevelPage({ store, loop, telemetry, ui, hub }) {
     if (prev.setChipSig !== setChipSig) {
       prev.setChipSig = setChipSig;
       if (dominantSet) {
-        refs.chipSet.innerHTML = `<img src="${esc(setEmblemPath(dominantSet.id))}" alt="" onerror="this.style.display='none'"><span>${esc(dominantSet.name)} ${dominantCount}/7</span>`;
+        refs.chipSet.innerHTML = `<img src="${esc(setEmblemPath(dominantSet.id))}" alt=""><span>${esc(dominantSet.name)} ${dominantCount}/7</span>`;
       } else {
         refs.chipSet.textContent = '🧩 未激活套装';
       }

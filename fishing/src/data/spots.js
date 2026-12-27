@@ -248,7 +248,7 @@ export const BAITS = [
     id: 'bait_chest',
     name: '寻宝磁饵',
     img: 'assets/icons/bait_chest.webp',
-    desc: '宝箱钓取率 +45%，并额外附带 +0.8% 精灵蛋打捞概率',
+    desc: '宝箱钓取率 +45%，并额外附带 +0.096% 精灵蛋打捞概率',
     costPerPack: 2600,
     packCount: 25,
     tint: 'rgba(255, 215, 70, 0.22)',

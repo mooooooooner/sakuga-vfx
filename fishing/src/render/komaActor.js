@@ -6,7 +6,7 @@ import { imageBank } from './imageBank.js';
 import { gearAssetPath, SET_MAP } from '../data/sets.js';
 
 const TAU = Math.PI * 2;
-const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+const clamp = (v, a, b) => (Number.isFinite(v) ? Math.min(b, Math.max(a, v)) : a);
 const lerp = (a, b, t) => a + (b - a) * t;
 
 class MiniSpring {
@@ -14,12 +14,78 @@ class MiniSpring {
     this.x = x; this.v = 0; this.to = x; this.k = k; this.d = d;
   }
   step(dt) {
-    for (let n = Math.ceil(dt / 0.008), h = dt / n; n--;) {
+    if (!(dt > 0) || !Number.isFinite(dt)) return this.x;
+    const sdt = Math.min(dt, 0.08);
+    for (let n = Math.ceil(sdt / 0.008), h = sdt / n; n--;) {
       this.v += (-this.k * (this.x - this.to) - this.d * this.v) * h;
       this.x += this.v * h;
     }
     return this.x;
   }
+}
+
+// Lazily baked static Path2Ds shared across all Koma draws (avoids ~8 Path2D allocs per actor per frame)
+let _komaPaths = null;
+function getKomaPaths() {
+  if (_komaPaths) return _komaPaths;
+  if (typeof Path2D !== 'function') return null;
+  const body = new Path2D();
+  body.moveTo(-14, -24);
+  body.bezierCurveTo(-20, -17, -20, -4, -10, -3);
+  body.lineTo(10, -3);
+  body.bezierCurveTo(20, -4, 20, -17, 14, -24);
+  body.closePath();
+
+  const head = new Path2D();
+  head.moveTo(0, -61);
+  head.bezierCurveTo(16, -61, 25.5, -51, 25.5, -39);
+  head.bezierCurveTo(25.5, -27, 17, -21, 0, -21);
+  head.bezierCurveTo(-17, -21, -25.5, -27, -25.5, -39);
+  head.bezierCurveTo(-25.5, -51, -16, -61, 0, -61);
+  head.closePath();
+
+  const earOut = {};
+  const earIn = {};
+  const mechaEar = {};
+  for (const side of [-1, 1]) {
+    const eo = new Path2D();
+    eo.moveTo(-side * 7.5, 2);
+    eo.quadraticCurveTo(side * 2, -16, side * 7.5, -21);
+    eo.quadraticCurveTo(side * 12.8, -8, side * 9, 7);
+    eo.closePath();
+    earOut[side] = eo;
+
+    const ei = new Path2D();
+    ei.moveTo(-side * 2.5, 1);
+    ei.quadraticCurveTo(side * 2.8, -10.5, side * 5.6, -14.2);
+    ei.quadraticCurveTo(side * 8.4, -5.5, side * 5.5, 4);
+    ei.closePath();
+    earIn[side] = ei;
+
+    const me = new Path2D();
+    me.moveTo(-side * 7.5, 4);
+    me.lineTo(side * 6.5, -19);
+    me.lineTo(side * 10, 6);
+    me.closePath();
+    mechaEar[side] = me;
+  }
+
+  const torso = new Path2D();
+  torso.roundRect(-16, -24, 32, 21, [6, 6, 9, 9]);
+
+  const helm = new Path2D();
+  helm.roundRect(-26, -60, 52, 39, [16, 16, 14, 14]);
+
+  const collar = new Path2D();
+  collar.moveTo(-15.5, -24.5);
+  collar.quadraticCurveTo(0, -18.5, 15.5, -24.5);
+  collar.quadraticCurveTo(17.5, -20.5, 14.5, -17.5);
+  collar.quadraticCurveTo(0, -12.5, -14.5, -17.5);
+  collar.quadraticCurveTo(-17.5, -20.5, -15.5, -24.5);
+  collar.closePath();
+
+  _komaPaths = { body, head, earOut, earIn, mechaEar, torso, helm, collar };
+  return _komaPaths;
 }
 
 const PAL = {
@@ -56,6 +122,7 @@ export class KomaActor {
     this.patResetT = 0;
     this.speech = '';
     this.speechT = 0;
+    this.speechPriority = 0;
 
     // Trail buffer for Cyber Overclock / Fever / Chrono afterimages
     this.afterimages = [];
@@ -65,9 +132,11 @@ export class KomaActor {
     this.scarf = Array.from({ length: 5 }, (_, i) => ({ x: -12 - i * 8, y: -22 + i * 1.4 }));
   }
 
-  say(text, dur = 2.6) {
+  say(text, dur = 2.6, priority = 1) {
+    if (this.speechT > 0 && priority < this.speechPriority) return;
     this.speech = text;
     this.speechT = dur;
+    this.speechPriority = priority;
   }
 
   setMood(mood, dur = 1.8) {
@@ -102,7 +171,10 @@ export class KomaActor {
       this.moodTimer -= dt;
       if (this.moodTimer <= 0) this.mood = 'idle';
     }
-    if (this.speechT > 0) this.speechT = Math.max(0, this.speechT - dt);
+    if (this.speechT > 0) {
+      this.speechT = Math.max(0, this.speechT - dt);
+      if (this.speechT <= 0) this.speechPriority = 0;
+    }
     if (this.patResetT > 0) {
       this.patResetT -= dt;
       if (this.patResetT <= 0) this.patCombo = 0;
@@ -191,6 +263,7 @@ export class KomaActor {
       showCreel = true,
       showRod = true,
       overrideRodBend = null,
+      hideTitanArm = false,
     } = opts;
 
     const pal = ghostTint
@@ -200,30 +273,31 @@ export class KomaActor {
     g.save();
     g.translate(cx, cy);
     g.scale(scale, scale);
-    if (ghostAlpha < 1) g.globalAlpha = ghostAlpha;
+    if (ghostAlpha < 1) g.globalAlpha *= ghostAlpha;
 
     // 1. Equipped Creel on dock behind/left of Koma
     if (showCreel) {
       this._drawCreel(g, equipped.creel);
     }
 
-    // 2. Fever / Overclock Anime Afterimages
-    for (const af of this.afterimages) {
-      if (ghostTint) break;
-      const k = 1 - af.t / af.life;
-      g.save();
-      g.globalAlpha = k * 0.32;
-      g.translate(-12 * (1 - k), -4 * (1 - k));
-      g.rotate(af.tilt);
-      g.fillStyle = af.col;
-      g.beginPath();
-      g.ellipse(0, -34, 24, 30, 0, 0, TAU);
-      g.fill();
-      g.restore();
+    // 2. Fever / Overclock Anime Afterimages (main Koma only — never on helper clones!)
+    if (!ghostTint && ghostAlpha >= 0.99) {
+      for (const af of this.afterimages) {
+        const k = 1 - af.t / af.life;
+        g.save();
+        g.globalAlpha *= k * 0.32;
+        g.translate(-12 * (1 - k), -4 * (1 - k));
+        g.rotate(af.tilt);
+        g.fillStyle = af.col;
+        g.beginPath();
+        g.ellipse(0, -34, 24, 30, 0, 0, TAU);
+        g.fill();
+        g.restore();
+      }
     }
 
-    // 3. Titan Submarine 7pc Hydraulic Mech Fishing Arm behind Koma!
-    if (!ghostTint && stats?.visualTags?.has('titan_mech_arm')) {
+    // 3. Titan Submarine 7pc Hydraulic Mech Fishing Arm behind Koma (skipped if set05 renderer draws its full rig)
+    if (!ghostTint && !hideTitanArm && stats?.visualTags?.has('titan_mech_arm')) {
       this._drawTitanMechArm(g, fishingPhase);
     }
 
@@ -401,17 +475,18 @@ export class KomaActor {
     const tipY = hy + dy * len + bendAmt * 0.85;
 
     g.save();
-    // Optional aura glow for high-tier / fever rod
+    // Optional aura glow for high-tier / fever rod (preserves outer ghostAlpha!)
     if (feverActive || (setDef && setDef.tier >= 3)) {
+      g.save();
       g.strokeStyle = glowCol;
       g.lineWidth = 8.5;
-      g.globalAlpha = 0.35;
+      g.globalAlpha *= 0.35;
       g.lineCap = 'round';
       g.beginPath();
       g.moveTo(hx, hy);
       g.quadraticCurveTo(midX, midY, tipX, tipY);
       g.stroke();
-      g.globalAlpha = 1;
+      g.restore();
     }
 
     // Thick ink outline
@@ -482,12 +557,13 @@ export class KomaActor {
     g.restore();
 
     // 2. Chibi Torso
-    const bodyP = new Path2D();
-    bodyP.moveTo(-14, -24);
-    bodyP.bezierCurveTo(-20, -17, -20, -4, -10, -3);
-    bodyP.lineTo(10, -3);
-    bodyP.bezierCurveTo(20, -4, 20, -17, 14, -24);
-    bodyP.closePath();
+    const kp = getKomaPaths();
+    const bodyP = kp ? kp.body : (() => {
+      const p = new Path2D();
+      p.moveTo(-14, -24); p.bezierCurveTo(-20, -17, -20, -4, -10, -3);
+      p.lineTo(10, -3); p.bezierCurveTo(20, -4, 20, -17, 14, -24); p.closePath();
+      return p;
+    })();
     g.fillStyle = pal.body;
     g.fill(bodyP);
     g.save();
@@ -526,13 +602,16 @@ export class KomaActor {
     this._drawEar(g, pal, 1, this.earR.x, hasHat ? 0.9 : 0);
 
     // 6. Mochi-Cheek Cat Head
-    const headP = new Path2D();
-    headP.moveTo(0, -61);
-    headP.bezierCurveTo(16, -61, 25.5, -51, 25.5, -39);
-    headP.bezierCurveTo(25.5, -27, 17, -21, 0, -21);
-    headP.bezierCurveTo(-17, -21, -25.5, -27, -25.5, -39);
-    headP.bezierCurveTo(-25.5, -51, -16, -61, 0, -61);
-    headP.closePath();
+    const headP = kp ? kp.head : (() => {
+      const p = new Path2D();
+      p.moveTo(0, -61);
+      p.bezierCurveTo(16, -61, 25.5, -51, 25.5, -39);
+      p.bezierCurveTo(25.5, -27, 17, -21, 0, -21);
+      p.bezierCurveTo(-17, -21, -25.5, -27, -25.5, -39);
+      p.bezierCurveTo(-25.5, -51, -16, -61, 0, -61);
+      p.closePath();
+      return p;
+    })();
     g.fillStyle = pal.body;
     g.fill(headP);
 
@@ -564,26 +643,30 @@ export class KomaActor {
   }
 
   _drawEar(g, pal, side, rot, splay = 0) {
-    // Authentic Sakuga pet.js curved anime cat ears — tall pointed tips clearly rise above head!
     g.save();
     g.translate(side * (14.5 + splay * 2.2), -53);
     g.rotate(side * (0.24 + splay * 0.14) + rot * 0.12);
 
-    const earP = new Path2D();
-    earP.moveTo(-side * 7.5, 2);
-    earP.quadraticCurveTo(side * 2, -16, side * 7.5, -21);
-    earP.quadraticCurveTo(side * 12.8, -8, side * 9, 7);
-    earP.closePath();
-
+    const kp = getKomaPaths();
+    const earP = kp ? kp.earOut[side] : (() => {
+      const p = new Path2D();
+      p.moveTo(-side * 7.5, 2);
+      p.quadraticCurveTo(side * 2, -16, side * 7.5, -21);
+      p.quadraticCurveTo(side * 12.8, -8, side * 9, 7);
+      p.closePath();
+      return p;
+    })();
     g.fillStyle = pal.body;
     g.fill(earP);
 
-    // Inner pink ear cushion
-    const inP = new Path2D();
-    inP.moveTo(-side * 2.5, 1);
-    inP.quadraticCurveTo(side * 2.8, -10.5, side * 5.6, -14.2);
-    inP.quadraticCurveTo(side * 8.4, -5.5, side * 5.5, 4);
-    inP.closePath();
+    const inP = kp ? kp.earIn[side] : (() => {
+      const p = new Path2D();
+      p.moveTo(-side * 2.5, 1);
+      p.quadraticCurveTo(side * 2.8, -10.5, side * 5.6, -14.2);
+      p.quadraticCurveTo(side * 8.4, -5.5, side * 5.5, 4);
+      p.closePath();
+      return p;
+    })();
     g.fillStyle = pal.acc;
     g.fill(inP);
 
@@ -677,6 +760,7 @@ export class KomaActor {
   }
 
   _drawMecha(g, pal, phase, feverActive, hasHat = false) {
+    const kp = getKomaPaths();
     // 1. Lightning-Plug Mecha Tail
     g.save();
     g.translate(-15, -10);
@@ -688,8 +772,9 @@ export class KomaActor {
     g.restore();
 
     // 2. Armored Chassis Torso
-    const torso = new Path2D();
-    torso.roundRect(-16, -24, 32, 21, [6, 6, 9, 9]);
+    const torso = kp ? kp.torso : (() => {
+      const p = new Path2D(); p.roundRect(-16, -24, 32, 21, [6, 6, 9, 9]); return p;
+    })();
     g.fillStyle = pal.body; g.fill(torso);
     g.fillStyle = pal.pri;
     g.beginPath(); g.roundRect(-11, -18, 22, 11, 4); g.fill();
@@ -710,28 +795,30 @@ export class KomaActor {
       g.fillStyle = pal.body; g.fill(); g.strokeStyle = pal.line; g.lineWidth = 2.4; g.stroke();
     }
 
-    // 5. Antenna & Chamfered Mecha Cat Ears (tall visible profile matching pet.js!)
-    g.save();
-    g.translate(0, -60);
-    g.rotate(clamp(this.earL.x * 0.08, -0.35, 0.35));
-    g.strokeStyle = pal.line; g.lineWidth = 2.8;
-    g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -13); g.stroke();
-    g.fillStyle = feverActive ? '#ffd84d' : pal.acc;
-    g.beginPath(); g.arc(0, -15.5, 4.1, 0, TAU); g.fill(); g.stroke();
-    g.fillStyle = pal.body;
-    g.beginPath(); g.arc(-1.2, -16.7, 1.2, 0, TAU); g.fill();
-    g.restore();
+    // 5. Antenna (tucked neatly out of the way when wearing a hat!) & Chamfered Mecha Cat Ears
+    if (!hasHat) {
+      g.save();
+      g.translate(0, -60);
+      g.rotate(clamp(this.earL.x * 0.08, -0.35, 0.35));
+      g.strokeStyle = pal.line; g.lineWidth = 2.8;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(0, -13); g.stroke();
+      g.fillStyle = feverActive ? '#ffd84d' : pal.acc;
+      g.beginPath(); g.arc(0, -15.5, 4.1, 0, TAU); g.fill(); g.stroke();
+      g.fillStyle = pal.body;
+      g.beginPath(); g.arc(-1.2, -16.7, 1.2, 0, TAU); g.fill();
+      g.restore();
+    }
 
     for (const side of [-1, 1]) {
       const earRot = side === -1 ? this.earL.x : this.earR.x;
       g.save();
       g.translate(side * 16.5, -53);
       g.rotate(side * 0.28 + earRot * 0.12);
-      const me = new Path2D();
-      me.moveTo(-side * 7.5, 4);
-      me.lineTo(side * 6.5, -19);
-      me.lineTo(side * 10, 6);
-      me.closePath();
+      const me = kp ? kp.mechaEar[side] : (() => {
+        const p = new Path2D();
+        p.moveTo(-side * 7.5, 4); p.lineTo(side * 6.5, -19); p.lineTo(side * 10, 6); p.closePath();
+        return p;
+      })();
       g.fillStyle = pal.pri; g.fill(me);
       g.fillStyle = pal.acc;
       g.beginPath();
@@ -745,8 +832,9 @@ export class KomaActor {
     }
 
     // 6. Rounded-Cube Helmet + periwinkle forehead V-crest
-    const helm = new Path2D();
-    helm.roundRect(-26, -60, 52, 39, [16, 16, 14, 14]);
+    const helm = kp ? kp.helm : (() => {
+      const p = new Path2D(); p.roundRect(-26, -60, 52, 39, [16, 16, 14, 14]); return p;
+    })();
     g.fillStyle = pal.body; g.fill(helm);
     g.save();
     g.clip(helm);
@@ -783,13 +871,17 @@ export class KomaActor {
   }
 
   _drawCollar(g, pal) {
-    const colP = new Path2D();
-    colP.moveTo(-15.5, -24.5);
-    colP.quadraticCurveTo(0, -18.5, 15.5, -24.5);
-    colP.quadraticCurveTo(17.5, -20.5, 14.5, -17.5);
-    colP.quadraticCurveTo(0, -12.5, -14.5, -17.5);
-    colP.quadraticCurveTo(-17.5, -20.5, -15.5, -24.5);
-    colP.closePath();
+    const kp = getKomaPaths();
+    const colP = kp ? kp.collar : (() => {
+      const p = new Path2D();
+      p.moveTo(-15.5, -24.5);
+      p.quadraticCurveTo(0, -18.5, 15.5, -24.5);
+      p.quadraticCurveTo(17.5, -20.5, 14.5, -17.5);
+      p.quadraticCurveTo(0, -12.5, -14.5, -17.5);
+      p.quadraticCurveTo(-17.5, -20.5, -15.5, -24.5);
+      p.closePath();
+      return p;
+    })();
     g.fillStyle = pal.acc; g.fill(colP);
     g.strokeStyle = pal.line; g.lineWidth = 2.4; g.stroke(colP);
 
@@ -797,7 +889,7 @@ export class KomaActor {
     g.translate(2.5, -16.5);
     g.rotate(this.bell.x * 0.08);
     g.beginPath(); g.arc(0, 3.8, 4.6, 0, TAU);
-    g.fillStyle = PAL.amber; g.fill();
+    g.fillStyle = pal === PAL ? PAL.amber : pal.acc; g.fill();
     g.strokeStyle = pal.line; g.lineWidth = 2.1; g.stroke();
     g.restore();
   }

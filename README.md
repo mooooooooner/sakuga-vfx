@@ -55,6 +55,8 @@ Every effect is drawn in code on one canvas over the page. The lettering was pai
 | [Account Menu](account-menu/) | `<sakuga-account-menu>` | Compact cel-shaded identity & live-status capsule with a halftone-cornered speech-bubble menu card, sliding highlight pill, count chips, checkable rows, `pulseStatus()`, and slash-out danger actions. |
 | [Duration](duration/) | `<sakuga-duration>` | Cel-shaded chronometer duration picker with preset stamps, spring-sliding active capsule, split-flap `HH:MM:SS` drums (buttons, input, wheel, swipe, keys), bounds recoil shards, sweet-spot scrubber bar, and live ETA. |
 | [Countdown](countdown/) | `<sakuga-countdown>` | High-DPI anime radial chronometer countdown with spring-flipping split-flap tiles, escalating `warn` / `urgent` (`ゴゴゴゴ`) phases, compact `bar` variant, `ドン!` detonation on finish, and crescent slash cancel. |
+| [Punch Matrix](punch-matrix/) | `<sakuga-punch-matrix>` | Cel-shaded 7×24 Weekday × Hour activity heatmap matrix with marginal rhythm spark-bars, Ben-Day halftone peak cells, diagonal spring wave, crosshair scrubber, speech-bubble callout, and peak impact bursts. |
+| [Ranking](ranking/) | `<sakuga-ranking>` | Cel-shaded manga leaderboard & preference ranking deck with slanted podium stamps (`#1` crown & halftone screentone), avatars, inline micro-chips, spring cel meter bars, delta stamps, and champion bursts. |
 
 ## The look
 

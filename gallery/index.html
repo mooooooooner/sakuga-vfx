@@ -99,6 +99,8 @@
 <script src="../account-menu/account-menu.js"></script>
 <script src="../duration/duration.js"></script>
 <script src="../countdown/countdown.js"></script>
+<script src="../punch-matrix/punch-matrix.js"></script>
+<script src="../ranking/ranking.js"></script>
 <script>
 // The gallery: every control live on one page, with its install line and a prompt that hands a coding agent the real file.
 const REPO = 'finktheartist/sakuga-vfx';
@@ -146,6 +148,8 @@ const ITEMS = [
   { id: 'radar', name: 'Radar', tag: 'sakuga-radar', how: 'Drag vertices radially, compare a rival series, or hit Power Up!', html: '<div style="display:grid;justify-items:center;gap:12px;width:100%"><sakuga-radar size="sm" show-ranks interactive label="Animator Power"></sakuga-radar><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="radar-rival">Compare Rival</button><button class="pill" type="button" data-demo="radar-power">Power Up!</button></div></div>' },
   { id: 'line-chart', name: 'Line Chart', tag: 'sakuga-line-chart', how: 'Scrub the crosshair, click to pin a peak, or toggle Smooth / Dual Compare.', html: '<div style="display:grid;gap:12px;width:100%"><sakuga-line-chart area label="Weekly Output" unit=" cuts" style="width:100%"></sakuga-line-chart><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="line-smooth">Toggle Smooth</button><button class="pill" type="button" data-demo="line-dual">Dual Compare</button><button class="pill" type="button" data-demo="line-replay">Replay</button></div></div>', wide: true },
   { id: 'month-cards', name: 'Month Cards', tag: 'sakuga-month-cards', how: 'Hover or click a monthly card for its breakdown callout, or hit the #1 PEAK card for an impact burst.', html: '<div style="display:grid;gap:12px;width:100%"><sakuga-month-cards unit="h" target="36" target-label="Cap 36h" style="width:100%"></sakuga-month-cards><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="mc-scale">Toggle 100% Share</button><button class="pill" type="button" data-demo="mc-impact">Peak Impact</button><button class="pill" type="button" data-demo="mc-replay">Replay</button></div></div>', wide: true },
+  { id: 'punch-matrix', name: 'Punch Matrix', tag: 'sakuga-punch-matrix', how: 'Hover or arrow-key across the 7×24 grid to scrub peak hours; click a cell to pin or hit the #1 PEAK slot for a burst.', html: '<div style="display:grid;gap:12px;width:100%"><sakuga-punch-matrix label="Weekly Activity" unit=" hits" style="width:100%"></sakuga-punch-matrix><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="pm-replay">Replay Wave</button><button class="pill" type="button" data-demo="pm-impact">Peak Impact</button></div></div>', wide: true },
+  { id: 'ranking', name: 'Ranking', tag: 'sakuga-ranking', how: 'Click a row to pin it with カチッ, or click the #1 TOP row for the champion burst.', html: '<div style="display:grid;gap:12px;width:100%"><sakuga-ranking label="Top Features" unit=" calls" show-avatars style="width:100%"></sakuga-ranking><div style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px"><button class="pill" type="button" data-demo="rk-replay">Replay Wave</button><button class="pill" type="button" data-demo="rk-impact">Champion Burst</button></div></div>', wide: true },
   { id: 'popover', name: 'Popover', tag: 'sakuga-popover', how: 'Click to pop a rich speech-bubble panel with slotted controls.', html: '<sakuga-popover label="Quick Panel" heading="Companion" subtitle="Mini controls" align="end" halftone close-button compact dot dot-tone="green"><div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px"><button type="button" class="pill" data-pop-act="Pat" style="justify-content:center">Pat</button><button type="button" class="pill" data-pop-act="Flip" style="justify-content:center">Flip</button><button type="button" class="pill" data-pop-act="Dash" style="justify-content:center">Dash</button></div></sakuga-popover>' },
   { id: 'account-menu', name: 'Account Menu', tag: 'sakuga-account-menu', how: 'Open the identity capsule for status, count badges, and danger slash sign-out.', html: '<sakuga-account-menu name="Alex Chen" handle="@alex" badge="Admin" badge-tone="purple" avatar-tone="purple" status="online" status-label="OA Online" status-text="OA Connected · Alex" align="end" compact><optgroup label="Workspace"><option value="tokens" data-icon="key">MCP Tokens</option><option value="cache" data-icon="trash" data-badge="6" data-badge-tone="pri">Clear Cache</option></optgroup><hr><option value="logout" data-icon="logout" data-danger>Sign Out</option></sakuga-account-menu>' },
   { id: 'duration', name: 'Duration', tag: 'sakuga-duration', how: 'Pick a preset stamp, step/swipe H:M:S drums, or drag the sweet-spot bar.', html: '<sakuga-duration value="300" min="10" max="1800" step="15" recommended-min="180" recommended-max="900" recommended-label="Sweet Spot" label="Target Delay" show-eta compact style="width:100%"></sakuga-duration>', wide: true },
@@ -266,6 +270,10 @@ const WIRE = {
     'Read el.seconds / el.value / el.formatted; works in forms with a name. Fires input, change, and sakuga:reject.'],
   countdown: ['Use <sakuga-countdown duration="300" label="Auto Submit" show-eta show-controls running></sakuga-countdown> or variant="bar" for a compact sticky banner.',
     'Call el.start(), el.pause(), el.resume(), el.addTime(60), el.finish(), or el.cancel(); listen for sakuga:tick, sakuga:phase, sakuga:complete, and sakuga:cancel.'],
+  'punch-matrix': ['Place <sakuga-punch-matrix label="Activity Rhythm" unit=" hits"></sakuga-punch-matrix> and assign el.matrix (7×24 array) and optional el.tops.',
+    'Call el.replay(), el.select(r, c), el.clearSelection(), or el.impact(); listen for hover, select, and change.'],
+  ranking: ['Place <sakuga-ranking label="Top Features" unit=" calls"></sakuga-ranking> and assign el.items = [{ label, value, sub?, delta?, tags? }].',
+    'Call el.replay(), el.select(i), el.clearSelection(), or el.impact(); listen for hover, select, and change.'],
 };
 const SKILL = { url: new URL('../skills/sakuga-vfx/SKILL.md', location.href).href, install: `npx skills add ${REPO}` };
 const fileUrl = (id) => new URL(`../${id}/${id}.js`, location.href).href;
@@ -566,6 +574,33 @@ for (const it of ITEMS) {
   else if (it.tag === 'sakuga-duration') {
     el.addEventListener('change', (e) => say(`change: ${e.detail.formatted} (${e.detail.seconds}s)`));
     el.addEventListener('sakuga:reject', (e) => say(`reject: ${e.detail.reason}`));
+  }
+  else if (it.tag === 'sakuga-punch-matrix') {
+    const pm = [
+      [0,0,0,0,0,0,1,4,14,18,12,7,4,11,15,10,9,17,12,5,2,1,0,0],
+      [0,0,0,0,0,0,2,6,16,21,14,8,3,13,18,12,11,19,14,6,3,1,0,0],
+      [0,0,0,0,0,1,1,5,15,24,16,9,5,14,17,14,13,22,16,8,4,2,1,0],
+      [0,0,0,0,0,0,2,5,18,20,15,8,4,12,16,11,12,26,18,9,4,1,0,0],
+      [0,0,0,0,0,0,1,4,13,17,13,6,3,10,14,13,16,28,21,11,6,2,1,0],
+      [0,0,0,0,0,0,0,1,3,5,7,6,3,4,6,5,4,3,5,4,2,1,0,0],
+      [0,0,0,0,0,0,0,0,2,4,5,4,2,3,4,3,3,2,4,6,3,2,0,0],
+    ];
+    el.matrix = pm;
+    el.tops = pm.map((r) => r.map((v, c) => (v ? (c >= 17 ? 'Top: Overtime Draft' : 'Top: Check-in Sync') : '')));
+    card.querySelector('[data-demo=pm-replay]').addEventListener('click', () => { el.replay(); say('replayed diagonal wave'); });
+    card.querySelector('[data-demo=pm-impact]').addEventListener('click', () => { el.impact(); say('impact() on peak slot'); });
+    el.addEventListener('select', (e) => say(e.detail.pinned ? `pinned ${e.detail.rowLabel} ${e.detail.colLabel}:00 (${e.detail.value})` : 'unpinned'));
+  }
+  else if (it.tag === 'sakuga-ranking') {
+    el.items = [
+      { label: 'Overtime Compute', sub: '12 users · 92% cache', value: 184, delta: '+24%', tone: 'pri', avatar: 'OT', tags: [{ label: 'Plan', tone: 'pri' }] },
+      { label: 'Worktime Quick Fill', sub: '9 users', value: 129, delta: '+16%', tone: 'acc', avatar: 'WT', tags: [{ label: '2-step', tone: 'acc' }] },
+      { label: 'Overtime Analysis', sub: '10 users', value: 96, delta: '+8%', tone: 'blue', avatar: 'OA' },
+      { label: 'HSE Auto Answer', sub: '5 users', value: 41, delta: 'NEW', tone: 'amber', avatar: 'HS' },
+    ];
+    card.querySelector('[data-demo=rk-replay]').addEventListener('click', () => { el.replay(); say('replayed slide wave'); });
+    card.querySelector('[data-demo=rk-impact]').addEventListener('click', () => { el.impact(); say('impact() on #1 row'); });
+    el.addEventListener('select', (e) => say(e.detail.pinned && e.detail.item ? `pinned #${e.detail.rank} ${e.detail.item.label}` : 'unpinned'));
   }
   else if (it.tag === 'sakuga-countdown') {
     card.querySelector('[data-demo=cd-start]').addEventListener('click', () => { el.start(18); say('started 18s'); });

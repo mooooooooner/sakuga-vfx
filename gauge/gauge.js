@@ -318,6 +318,11 @@ function component(fx) {
     // ─── Public API ───
     set(val, instant = false) {
       const next = clamp(Number(val) || 0, this.min, this.max);
+      if (!this.valS) {
+        this._value = next;
+        this.setAttribute('value', String(next));
+        return;
+      }
       const prev = this._value;
       const wasOver = this._inOver;
       this._revSeq++;

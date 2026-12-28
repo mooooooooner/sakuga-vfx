@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sakuga Ranking</title>
+<style>
+  :root { --page: #ffffff; --text: #1d1a4a; --mute: #8580b0; --line: #dcdaf0; --chip: #f4f3fc; }
+  html { overflow-x: clip; background: var(--page); }
+  body { margin: 0; min-height: 100vh; display: grid; place-items: center; background: var(--page); color: var(--text); font: 15px/1.45 -apple-system, "Helvetica Neue", "Segoe UI", sans-serif; overflow-x: clip; }
+  main { width: min(680px, 100vw - 32px); padding: 40px 0 64px; }
+  h1 { margin: 0; font: italic 800 26px/1.1 "Avenir Next", "Nunito", -apple-system, "Segoe UI", sans-serif; }
+  .sub { margin: 4px 0 0; color: var(--mute); }
+  .stage { display: grid; gap: 16px; padding: 36px 0 22px; }
+  .acts { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .pill { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 13px; border: 1.5px solid var(--line); border-radius: 999px; background: none; color: inherit; font: 600 13px/1 inherit; cursor: pointer; }
+  .pill:hover { border-color: var(--text); background: var(--chip); }
+  .hint, .said { margin: 0 4px; color: var(--mute); } .said { min-height: 1.45em; margin-top: 8px; font-size: 13px; }
+  .embed body { place-items: start center; min-height: 0; } .embed h1, .embed .sub, .embed .hint { display: none; } .embed main { padding: 0; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Ranking</h1>
+  <p class="sub">Cel-shaded manga leaderboard &amp; preference ranking deck with slanted podium stamps, halftone #1 panel, inline micro-chips, spring meter bars, and champion impact bursts.</p>
+  <div class="stage">
+    <sakuga-ranking id="el" label="Top Features" unit=" calls" champion-label="TOP" show-avatars></sakuga-ranking>
+    <div class="acts">
+      <button class="pill" type="button" id="replay">Replay wave</button>
+      <button class="pill" type="button" id="impact">Champion impact</button>
+      <button class="pill" type="button" id="compact">Toggle compact</button>
+    </div>
+  </div>
+  <p class="hint">Click any row to pin it with hollow カチッ; click the #1 TOP row for a back-layer impact burst, shards, twin kira glints, and hollow ポン.</p>
+  <p class="said" aria-live="polite"></p>
+</main>
+<script src="ranking.js"></script>
+<script>
+const Q = new URLSearchParams(location.search);
+if (Q.get('embed') === '1') document.documentElement.classList.add('embed');
+const say = (t) => { document.querySelector('.said').textContent = t; };
+const el = document.getElementById('el');
+
+el.items = [
+  { label: 'Overtime Compute', sub: '12 users · 92% cache', value: 184, delta: '+24%', tone: 'pri', avatar: 'OT', tags: [{ label: 'Plan', tone: 'pri' }, { label: 'Auto', tone: 'green' }] },
+  { label: 'Worktime Quick Fill', sub: '9 users · 0 errors', value: 129, delta: '+16%', tone: 'acc', avatar: 'WT', tags: [{ label: 'Two-step', tone: 'acc' }] },
+  { label: 'Overtime Analysis', sub: '10 users · 88% cache', value: 96, delta: '+8%', tone: 'blue', avatar: 'OA', tags: [{ label: 'Dual View', tone: 'blue' }] },
+  { label: 'Attendance Check', sub: '11 users', value: 74, delta: '-4%', tone: 'purple', avatar: 'AT', tags: [{ label: 'Dual Source', tone: 'purple' }] },
+  { label: 'HSE Auto Answer', sub: '5 users', value: 41, delta: 'NEW', tone: 'amber', avatar: 'HS', tags: [{ label: 'Draft', tone: 'amber' }] },
+];
+
+el.addEventListener('select', (e) => {
+  const d = e.detail;
+  say(d.pinned && d.item ? `pinned #${d.rank} ${d.item.label}: ${d.item.value} (${d.share}%)` : 'unpinned');
+});
+
+document.getElementById('replay').addEventListener('click', () => { el.replay(); say('replayed slide wave'); });
+document.getElementById('impact').addEventListener('click', () => { el.impact(); say('impact() on #1 row'); });
+document.getElementById('compact').addEventListener('click', () => {
+  if (el.hasAttribute('compact')) el.removeAttribute('compact');
+  else el.setAttribute('compact', '');
+  say(`compact: ${el.hasAttribute('compact') ? 'on' : 'off'}`);
+});
+</script>
+</body>
+</html>

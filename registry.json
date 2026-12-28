@@ -592,6 +592,26 @@
       "categories": ["countdown", "timer", "clock", "progress", "anime", "animation"],
       "files": [{ "path": "countdown/countdown.js", "type": "registry:file", "target": "~/public/sakuga-vfx/countdown.js" }],
       "docs": "Load /sakuga-vfx/countdown.js with a script tag, then use <sakuga-countdown duration=\"300\" label=\"Auto Submit\" show-eta show-controls running></sakuga-countdown> or variant=\"bar\"."
+    },
+    {
+      "name": "punch-matrix",
+      "type": "registry:file",
+      "title": "Sakuga Punch Matrix",
+      "description": "Cel-shaded anime 7×24 Weekday × Hour activity heatmap matrix on a high-DPI shared-clock canvas with marginal rhythm spark-bars, Ben-Day halftone peak cells, diagonal spring-wave entrance, crosshair scrubber, speech-bubble callout, and peak impact bursts. One file, no dependencies, defines <sakuga-punch-matrix>.",
+      "author": "Justin Finkelman <https://github.com/finktheartist>",
+      "categories": ["chart", "heatmap", "matrix", "analytics", "data", "anime", "animation"],
+      "files": [{ "path": "punch-matrix/punch-matrix.js", "type": "registry:file", "target": "~/public/sakuga-vfx/punch-matrix.js" }],
+      "docs": "Load /sakuga-vfx/punch-matrix.js with a script tag, use <sakuga-punch-matrix label=\"Activity Rhythm\" unit=\" hits\"></sakuga-punch-matrix>, and assign el.matrix. Fires hover, select, and change."
+    },
+    {
+      "name": "ranking",
+      "type": "registry:file",
+      "title": "Sakuga Ranking",
+      "description": "Cel-shaded anime leaderboard and preference ranking deck with slanted podium rank stamps (#1 crown & halftone screentone), optional monogram avatars, inline micro-chips, spring-animated two-tone meter bars, delta stamps, and champion back-layer impact bursts. One file, no dependencies, defines <sakuga-ranking>.",
+      "author": "Justin Finkelman <https://github.com/finktheartist>",
+      "categories": ["ranking", "leaderboard", "chart", "analytics", "data", "anime", "animation"],
+      "files": [{ "path": "ranking/ranking.js", "type": "registry:file", "target": "~/public/sakuga-vfx/ranking.js" }],
+      "docs": "Load /sakuga-vfx/ranking.js with a script tag, use <sakuga-ranking label=\"Top Features\" unit=\" calls\"></sakuga-ranking>, and assign el.items. Fires hover, select, and change."
     }
   ]
 }

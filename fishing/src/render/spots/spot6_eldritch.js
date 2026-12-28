@@ -456,7 +456,7 @@ export function createSpotRenderer() {
         const b = bobbers[i];
         if (!b) continue;
         const isBiting = b.phase === 'biting' || b.biting;
-        const bTier = b.tier ?? b.catchObj?.species?.tier ?? 1;
+        const bTier = b.tier ?? b.pendingCatch?.species?.tier ?? b.catchObj?.species?.tier ?? 1;
         if (isBiting && bTier >= 3) {
           highTierBiting = true;
           let bx = b.xNorm ?? b.x ?? EYE_CX;

@@ -38,11 +38,22 @@ let activeTab = 'gear';
 let stage = null;
 let analyticsHub = null;
 let lastPanelRender = 0;
+let lastActiveSetsSig = '';
+let lastTickerSig = '';
+let lastPanelSig = '';
+let _modalOnClose = null;
 
 const $ = (sel) => document.querySelector(sel);
 
+const PREFERS_REDUCED = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
 const ui = {
-  openModal(html, onMount) {
+  openModal(html, onMount, onClose = null) {
+    if (typeof _modalOnClose === 'function') {
+      try { _modalOnClose(); } catch { /* ignore */ }
+    }
+    _modalOnClose = onClose;
     const backdrop = $('#modal-backdrop');
     const box = $('#modal-box');
     box.innerHTML = html;
@@ -51,6 +62,11 @@ const ui = {
     onMount?.(box);
   },
   closeModal() {
+    if (typeof _modalOnClose === 'function') {
+      const fn = _modalOnClose;
+      _modalOnClose = null;
+      try { fn(); } catch { /* ignore */ }
+    }
     $('#modal-backdrop').hidden = true;
     $('#modal-box').innerHTML = '';
     document.body.classList.remove('has-modal');
@@ -58,43 +74,98 @@ const ui = {
   switchTab(tab) {
     activeTab = tab;
     document.querySelectorAll('.deck-tab').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.tab === tab);
+      const on = b.dataset.tab === tab;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
+    const body = $('#deck-body');
+    if (body) {
+      body.classList.remove('panel-enter');
+      void body.offsetWidth;
+      body.classList.add('panel-enter');
+    }
     renderActivePanel(true);
+  },
+  gotoSpot(spotId) {
+    if (stage?.switchSpotWithTransition) {
+      stage.switchSpotWithTransition(spotId, () => ui.refresh());
+    } else {
+      store.state.currentSpotId = spotId;
+      store.touch('spot-change', true);
+      ui.refresh();
+    }
+  },
+  depthChange(depth, delta) {
+    stage?.triggerDepthTransition?.(depth, delta);
   },
   openAnalytics(page = 'level', opts = {}) {
     if (!analyticsHub) return;
     analyticsHub.open(page, opts);
     $('#app').classList.add('is-analytics');
     renderHud();
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: PREFERS_REDUCED() ? 'auto' : 'smooth' });
   },
   closeAnalytics() {
     if (!analyticsHub) return;
     analyticsHub.close();
     $('#app').classList.remove('is-analytics');
     renderHud();
-    requestAnimationFrame(() => stage?.resize());
+    requestAnimationFrame(() => stage?.resize(true));
   },
   refresh() {
     renderHud();
     renderActivePanel(true);
-    analyticsHub?.liveUpdate(true);
+    analyticsHub?.liveUpdate(false);
   },
 };
 
+function getPanelSignature() {
+  const st = store.state;
+  if (activeTab === 'chests') {
+    return `${Object.values(st.chests).join(',')}|${st.autoOpenChests ? 1 : 0}`;
+  }
+  if (activeTab === 'spots') {
+    return `${st.currentSpotId}|${st.unlockedSpots.join(',')}|${st.endlessDepth}|${st.activeBaits.join(',')}|${Object.values(st.baits).join(',')}|${Math.floor(st.coins / 500)}`;
+  }
+  if (activeTab === 'spirits') {
+    return `${st.spiritEggs}|${st.activeSpirits.join(',')}|${Object.entries(st.spirits).map(([k, v]) => `${k}:${v.stars}:${v.shards}`).join(',')}`;
+  }
+  if (activeTab === 'codex') {
+    return `${Object.keys(st.codex).length}|${Object.values(st.codex).reduce((a, c) => a + (c.crown ? 1 : 0) + Object.keys(c.variants || {}).length, 0)}`;
+  }
+  if (activeTab === 'gear') {
+    const eqSig = Object.values(st.equipped).map((it) => (it ? `${it.uid}:${it.level}` : '')).join(',');
+    return `${eqSig}|${st.inventory.length}|${Math.floor(st.coins / 200)}|${Math.floor(st.dust)}|${st.crystals}|${st.autoDismantleBelow}`;
+  }
+  return '';
+}
+
 function renderActivePanel(force = false) {
   const now = performance.now();
-  if (!force && now - lastPanelRender < 650) return;
-  lastPanelRender = now;
   const body = $('#deck-body');
   if (!body) return;
+  if (!force) {
+    if (now - lastPanelRender < 850) return;
+    // Never destroy focused <select>/<input> or interrupt active user editing inside deck panel!
+    const ae = document.activeElement;
+    if (ae && body.contains(ae) && (ae.tagName === 'SELECT' || ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA')) {
+      return;
+    }
+    const sig = getPanelSignature();
+    if (sig && sig === lastPanelSig) return;
+    lastPanelSig = sig;
+  } else {
+    lastPanelSig = getPanelSignature();
+  }
+  lastPanelRender = now;
+  const prevScroll = body.scrollTop;
   if (activeTab === 'gear') renderGearPanel(body, store, ui);
   else if (activeTab === 'chests') renderChestPanel(body, store, ui);
   else if (activeTab === 'spots') renderSpotsPanel(body, store, ui);
   else if (activeTab === 'spirits') renderSpiritPanel(body, store, ui);
   else if (activeTab === 'talents') renderTalentPanel(body, store, ui);
   else if (activeTab === 'codex') renderCodexPanel(body, store, ui);
+  if (!force && prevScroll > 0) body.scrollTop = prevScroll;
 }
 
 function renderHud() {
@@ -102,7 +173,7 @@ function renderHud() {
   const rt = store.runtime;
   const stats = store.stats;
   const spot = SPOT_MAP[state.currentSpotId] || SPOT_MAP.spot1;
-  const epm = calcExpectedEPM(state, stats);
+  const epm = calcExpectedEPM(state, stats, rt);
   const lvInfo = getAnglerLevelInfo(state.stats.totalCatches, epm.catchesPerMin);
   const lvPct = Math.round(lvInfo.progress * 100);
 
@@ -155,21 +226,25 @@ function renderHud() {
   $('#app').classList.toggle('is-zen', !!state.zenMode && !isAn);
   $('#app').classList.toggle('is-analytics', isAn);
 
-  // Active sets bar under stage
+  // Active sets bar under stage (signature diff prevents 5Hz DOM thrashing!)
   const bar = $('#active-sets-bar');
   const setEntries = Object.entries(stats.setCounts).filter(([, c]) => c >= 2);
-  if (!setEntries.length) {
-    bar.innerHTML = `<span class="muted-hint">提示：摸头 5 次触发 FEVER！穿戴同套装 2 / 4 / 7 件解锁震撼可视与机制大质变！</span>`;
-  } else {
-    bar.innerHTML = setEntries.map(([sid, cnt]) => {
-      const def = SET_MAP[sid];
-      const tier = cnt >= 7 ? 7 : cnt >= 4 ? 4 : 2;
-      return `
-        <span class="set-chip ${cnt >= 7 ? 'full' : ''}" title="${esc(def.bonuses[tier].desc)}">
-          <img src="${setEmblemPath(sid)}" alt="">
-          ${esc(def.name)} <strong>${cnt}/7</strong> · ${esc(def.bonuses[tier].title)}
-        </span>`;
-    }).join('');
+  const sig = setEntries.map(([sid, cnt]) => `${sid}:${cnt}`).join('|');
+  if (sig !== lastActiveSetsSig) {
+    lastActiveSetsSig = sig;
+    if (!setEntries.length) {
+      bar.innerHTML = `<span class="muted-hint">提示：摸头 5 次触发 FEVER！穿戴同套装 2 / 4 / 7 件解锁震撼可视与机制大质变！</span>`;
+    } else {
+      bar.innerHTML = setEntries.map(([sid, cnt]) => {
+        const def = SET_MAP[sid];
+        const tier = cnt >= 7 ? 7 : cnt >= 4 ? 4 : 2;
+        return `
+          <span class="set-chip ${cnt >= 7 ? 'full' : ''}" title="${esc(def.bonuses[tier].desc)}">
+            <img src="${setEmblemPath(sid)}" alt="">
+            ${esc(def.name)} <strong>${cnt}/7</strong> · ${esc(def.bonuses[tier].title)}
+          </span>`;
+      }).join('');
+    }
   }
 }
 
@@ -177,6 +252,9 @@ function renderTicker() {
   const box = $('#live-ticker');
   if (!box) return;
   const rows = store.runtime.recentLog.slice(0, 6);
+  const sig = rows.map((r) => `${r.ts}:${r.text}`).join('|');
+  if (sig === lastTickerSig) return;
+  lastTickerSig = sig;
   if (!rows.length) {
     box.innerHTML = `<div class="muted-hint">等待 Koma 甩出第一竿...（也可以直接点击水面抛竿或摸猫头！）</div>`;
     return;
@@ -233,6 +311,16 @@ function showOfflineReportModal(report) {
   });
 }
 
+function resetAllSystems() {
+  telemetry.reset();
+  loop.reset();
+  spiritCtrl.sync(true);
+  stage?.resetTransients();
+  lastActiveSetsSig = '';
+  lastTickerSig = '';
+  lastPanelSig = '';
+}
+
 function openSettingsModal() {
   const state = store.state;
   const code = encodeSaveCode(state);
@@ -277,16 +365,20 @@ function openSettingsModal() {
     });
     box.querySelector('#btn-dl-save').addEventListener('click', () => {
       const blob = new Blob([JSON.stringify(store.state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = url;
       a.download = `koma-fishing-save-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
       fb.textContent = '✓ 已导出存档 JSON 文件！';
     });
     box.querySelector('#btn-import-save').addEventListener('click', async () => {
       try {
         const parsed = decodeSaveCode(box.querySelector('#save-code-box').value);
         await store.importState(parsed);
+        resetAllSystems();
+        fb.style.color = 'var(--green)';
         fb.textContent = '✓ 导入成功！存档已生效！';
         ui.refresh();
       } catch (err) {
@@ -296,12 +388,15 @@ function openSettingsModal() {
     });
     box.querySelector('#btn-save-now').addEventListener('click', async () => {
       await store.saveNow();
+      fb.style.color = 'var(--green)';
       fb.textContent = `✓ 已存盘 (${new Date().toLocaleTimeString()})`;
     });
     box.querySelector('#btn-hard-reset').addEventListener('click', async () => {
       if (confirm('确定清空全部游戏进度与图鉴重新开始吗？此操作不可撤销！')) {
         await store.hardReset();
+        resetAllSystems();
         ui.closeModal();
+        renderTicker();
         ui.refresh();
       }
     });
@@ -310,6 +405,15 @@ function openSettingsModal() {
 }
 
 function wireUI() {
+  // Delegated capture-phase image error fallback (avoids brittle inline onerror attributes!)
+  document.addEventListener('error', (e) => {
+    const t = e.target;
+    if (t && t.tagName === 'IMG' && !t.dataset.imgErr) {
+      t.dataset.imgErr = '1';
+      t.classList.add('pb-img-miss');
+    }
+  }, true);
+
   // Deck Tabs
   document.querySelectorAll('.deck-tab').forEach((btn) => {
     btn.addEventListener('click', () => {
@@ -337,8 +441,8 @@ function wireUI() {
 
   $('#btn-char-toggle').addEventListener('click', () => {
     store.state.character = store.state.character === 'neko' ? 'mecha' : 'neko';
-    stage.koma.say(store.state.character === 'mecha' ? 'MECHA-09 垂钓模式启动！★' : '灵猫 Koma 归位喵~ ♪', 2.0);
-    sfxAudio.uiClick();
+    stage.triggerCharTransform(store.state.character);
+    stage.koma.say(store.state.character === 'mecha' ? 'MECHA-09 垂钓模式启动！★' : '灵猫 Koma 归位喵~ ♪', 2.0, 2);
     store.touch('char', true);
     renderHud();
   });
@@ -348,7 +452,7 @@ function wireUI() {
     sfxAudio.uiClick();
     store.touch('zen', true);
     renderHud();
-    requestAnimationFrame(() => stage.resize());
+    requestAnimationFrame(() => stage.resize(true));
   });
 
   $('#btn-mute-toggle').addEventListener('click', () => {
@@ -391,16 +495,21 @@ function wireUI() {
     renderHud();
   });
 
-  // Close modal on backdrop click or Escape
+  // Close modal on backdrop click or Escape (always prioritizes top modal over analytics!)
   $('#modal-backdrop').addEventListener('click', (e) => {
     if (e.target === $('#modal-backdrop')) ui.closeModal();
   });
   window.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
-      if (!$('#modal-backdrop').hidden) ui.closeModal();
-      else if (analyticsHub?.isOpen) ui.closeAnalytics();
+      if (!$('#modal-backdrop').hidden) {
+        e.preventDefault();
+        e.stopPropagation();
+        ui.closeModal();
+      } else if (analyticsHub?.isOpen) {
+        ui.closeAnalytics();
+      }
     }
-  });
+  }, true);
 
   // Subscribe to Store Events
   store.on('catch', (res) => {
@@ -416,6 +525,10 @@ function wireUI() {
     });
   });
 
+  store.on('bonus-coins', (ev) => {
+    telemetry.recordBonusCoins(ev);
+  });
+
   store.on('chest-drop', (ev) => {
     telemetry.recordChestDrop(ev);
     const cDef = CHEST_MAP[ev.chestId];
@@ -423,16 +536,22 @@ function wireUI() {
       kind: 'special',
       text: `📦 ${ev.sourceLabel ? `[${ev.sourceLabel}] ` : ''}钓起【${cDef?.name || '宝箱'}】×${ev.count}！`,
     });
-    // Auto-open chests if enabled in chest panel!
     if (store.state.autoOpenChests) {
-      openChests(store, ev.chestId, ev.count);
+      const opened = openChests(store, ev.chestId, ev.count);
+      if (opened.opened > 0) {
+        const best = opened.drops.reduce((acc, d) => (!acc || d.item.tier > acc.item.tier ? d : acc), null);
+        store.pushLog({
+          kind: 'info',
+          text: `⚡ 自动开箱【${cDef?.name || '宝箱'}】×${opened.opened} → ${opened.drops.length} 件装备${opened.autoDust ? ` · ♻️+${fmtNum(opened.autoDust)}粉尘` : ''}${best ? `（${best.item.name}）` : ''}`,
+        });
+      }
     }
   });
 
   store.on('log', renderTicker);
   store.on('change', () => {
     renderHud();
-    if (activeTab !== 'talents') renderActivePanel(false);
+    if (activeTab !== 'talents' && !analyticsHub?.isOpen) renderActivePanel(false);
     analyticsHub?.liveUpdate(false);
   });
 }
@@ -453,6 +572,7 @@ function installDevHelper() {
       ui.refresh();
     },
     unlockAllAndEquipSet(setId = 'set12_sakuga', spotId = 'spot6') {
+      const prevSpot = store.state.currentSpotId;
       store.state.unlockedSpots = SPOTS.map((s) => s.id);
       store.state.currentSpotId = spotId;
       store.state.coins = Math.max(store.state.coins, 5e9);
@@ -475,6 +595,10 @@ function installDevHelper() {
         auto_offline: 3, auto_mecha: 1, auto_dual_bait: 1,
         eye_crown: 3, eye_variant: 1, eye_rift: 1, eye_endless: 1,
       };
+      if (prevSpot !== spotId && stage) {
+        stage.resetTransients();
+        stage.preloadSpotAssets(spotId);
+      }
       store.touch('dev-set', true);
       loop.startFishingNow();
       ui.refresh();
@@ -484,7 +608,7 @@ function installDevHelper() {
       if (report) showOfflineReportModal(report);
       ui.refresh();
     },
-    previewFish(fishId = 'blue_whale', isCrown = false, variantId = 'normal') {
+    previewFish(fishId = 'blue_whale', isCrown = false, variantId = 'normal', extra = {}) {
       import('./data/fish.js').then(({ FISH_MAP, VARIANTS }) => {
         const sp = FISH_MAP[fishId];
         if (!sp) return;
@@ -492,9 +616,30 @@ function installDevHelper() {
         const [minW, maxW] = sp.weightRange;
         const weight = isCrown ? maxW * 0.96 : (minW + maxW) * 0.5;
         store.emit('catch', {
-          catchObj: { species: sp, weight, isCrown, variant, spotId: sp.spotId, gilded: false, overcharged: false },
-          value: 12345, crystals: 0, chestDroppedId: null, eggDropped: false,
-          isNewSpecies: false, perfectFlash: false, xNorm: 0.62, yNorm: 0.72,
+          catchObj: {
+            species: sp,
+            weight,
+            isCrown,
+            variant,
+            spotId: sp.spotId,
+            gilded: !!extra.gilded,
+            overcharged: !!extra.overcharged,
+            crossDim: !!extra.crossDim,
+            activeBaitsUsed: extra.activeBaitsUsed || null,
+          },
+          value: extra.value || 12345,
+          crystals: extra.crystals || 0,
+          chestDroppedId: extra.chestDroppedId || null,
+          eggDropped: !!extra.eggDropped,
+          isNewSpecies: !!extra.isNewSpecies,
+          isNewCrown: !!extra.isNewCrown,
+          isNewVariant: !!extra.isNewVariant,
+          quantumSplit: !!extra.quantumSplit,
+          upgraded: !!extra.upgraded,
+          leaped: !!extra.leaped,
+          perfectFlash: !!extra.perfectFlash,
+          xNorm: extra.xNorm ?? 0.62,
+          yNorm: extra.yNorm ?? 0.72,
         });
       });
     },
@@ -521,8 +666,8 @@ function installDevHelper() {
 async function boot() {
   const { hadSave, prevSavedAt } = await store.init();
   sfxAudio.setMuted(store.state.muted);
+  loop.blackholeCharge = store.state.counters?.catchesSinceWhitehole || 0;
 
-  // Preload current scene & icon essentials immediately
   imageBank.preload([
     ...SPOTS.map((s) => s.scene),
     'assets/icons/coin_tuna.webp',
@@ -542,7 +687,6 @@ async function boot() {
   wireUI();
   installDevHelper();
 
-  // First-time welcome message (starter chest_1: 1 is built into createInitialState)
   if (!hadSave) {
     store.touch('welcome', true);
     stage.koma.say('欢迎来到苇塘！静置 5 秒我就会自动甩竿喵~ ♪', 3.8);
@@ -561,7 +705,6 @@ async function boot() {
   renderTicker();
   renderActivePanel(true);
 
-  // Smooth 60fps Game & Canvas Loop
   let lastTs = performance.now();
   let hudAcc = 0;
   function frame(ts) {
@@ -569,7 +712,13 @@ async function boot() {
     lastTs = ts;
 
     loop.step(dt);
-    stage.stepAndDraw(dt);
+    if (!loop.pausedFishing && !document.hidden) {
+      telemetry.recordActiveDt(dt);
+    }
+    // Skip expensive hidden DPR-2 canvas draw when Analytics Hub covers stage or tab is hidden!
+    if (!analyticsHub?.isOpen && !document.hidden) {
+      stage.stepAndDraw(dt);
+    }
 
     hudAcc += dt;
     if (hudAcc >= 0.2) {

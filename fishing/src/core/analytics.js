@@ -2,7 +2,7 @@
 // Mirrors the exact runtime math in economy.js, rng.js, and fishingLoop.js.
 
 import { RARITY_ORDER, RARITY_META, SPOTS, SPOT_MAP, CHESTS, CHEST_MAP, BAIT_MAP } from '../data/spots.js';
-import { FISH_LIST, FISH_BY_SPOT, VARIANTS } from '../data/fish.js';
+import { FISH_LIST, FISH_MAP, FISH_BY_SPOT, VARIANTS } from '../data/fish.js';
 import { SETS, SET_MAP, GEAR_SLOTS } from '../data/sets.js';
 import { SPIRITS, SPIRIT_MAP } from '../data/spirits.js';
 import { TALENTS } from '../data/talents.js';
@@ -189,32 +189,41 @@ export function computeSimulatedStats(state, runtime = {}, sim = {}) {
 
   let stats = computeStats(simState, simRt);
 
-  // If extra baits exceed normal slot cap in simulator, still honor them so users can explore combos
+  // If extra baits exceed normal slot cap in simulator, re-run cleanly via additive speed/luck/variant buckets!
   if (extraBaits.length > 0 && !stats.dualBait) {
-    const altState = { ...simState, talents: { ...(simState.talents || {}), auto_dual_bait: 1 } };
     if (extraBaits.length <= 2) {
+      const altState = { ...simState, talents: { ...(simState.talents || {}), auto_dual_bait: 1 } };
       stats = computeStats(altState, simRt);
     } else {
-      // Apply any unapplied simulated bait modifiers manually
       const baseActive = new Set((simState.activeBaits || []).slice(0, 1));
       const clone = { ...stats };
+      let extraSpeedPct = 0;
+      let extraVariantPct = 0;
       for (const bid of extraBaits) {
         if (baseActive.has(bid)) continue;
         const m = BAIT_MAP[bid]?.mods || {};
         if (m.luckAdd) clone.luckAdd += m.luckAdd;
         if (m.crownAdd) clone.crownAdd += m.crownAdd;
         if (m.chestRateMult) clone.chestRateMult *= m.chestRateMult;
-        if (m.variantMult) clone.variantMult *= m.variantMult;
+        if (m.variantMult) extraVariantPct += (m.variantMult - 1);
         if (m.valueMult) clone.valueMult *= m.valueMult;
-        if (m.speedMult) clone.speedMult *= m.speedMult;
+        if (m.speedMult) extraSpeedPct += (m.speedMult - 1);
         if (m.feverMult) clone.feverGainMult *= m.feverMult;
+      }
+      if (extraVariantPct > 0) clone.variantMult += extraVariantPct;
+      if (extraSpeedPct > 0) {
+        clone.speedMult *= 1 + extraSpeedPct;
+        const rawSpd = Math.max(0.5, clone.speedMult);
+        clone.effectiveSpeed = rawSpd <= 2.2
+          ? rawSpd
+          : 2.2 + 2.3 * (1 - Math.exp(-(rawSpd - 2.2) / 2.2));
       }
       stats = clone;
     }
   }
 
   if (sim.quantumScan) {
-    stats = { ...stats, variantMult: stats.variantMult * 5 };
+    stats = { ...stats, variantMult: stats.variantMult * 5, _quantumScanApplied: true };
   }
 
   return {
@@ -233,7 +242,6 @@ export function calcExactCrownProb(stats) {
   const crownBonus = clamp(stats.crownAdd || 0, 0, 0.75);
   const exp = 1.55 - crownBonus * 0.35;
   const thresh = Math.max(0.88, 0.982 - crownBonus * 0.12);
-  // P(Math.random()^exp >= thresh) = 1 - thresh^(1/exp)
   const naturalProb = clamp(1 - Math.pow(thresh, 1 / exp), 0, 1);
   const forced = clamp(stats.forcedCrownChance || 0, 0, 1);
   const totalProb = 1 - (1 - naturalProb) * (1 - forced);
@@ -257,7 +265,6 @@ export function calcExactVariantProbs(stats) {
     probs[v.id] = weights[i] / totalW;
   });
 
-  // Direct mutation overrides on 'normal' rolls (rng.js lines 72-76)
   const pNorm = probs.normal;
   const pSakugaOvr = clamp(stats.sakugaVariantChance || 0, 0, 1);
   const pEldritchOvr = clamp(stats.eldritchMutateChance || 0, 0, 1);
@@ -286,8 +293,10 @@ export function computeSpotProbabilities(spotId, state, stats, runtime = {}, opt
   const spot = SPOT_MAP[spotId] || SPOT_MAP.spot1;
   const pool = FISH_BY_SPOT[spot.id] || [];
   const luck = Math.min(3.5, Math.max(0, stats.luckAdd || 0));
+  const effStats = (runtime.quantumScanCasts || 0) > 0 && !stats._quantumScanApplied
+    ? { ...stats, variantMult: stats.variantMult * 5, _quantumScanApplied: true }
+    : stats;
 
-  // Step 1: base weighted draw probabilities
   const rawWeights = pool.map((f) => {
     const rIdx = RARITY_ORDER.indexOf(f.rarity);
     const luckBoost = rIdx >= 2 ? 1 + luck * 0.35 * (rIdx - 1) : 1;
@@ -296,9 +305,8 @@ export function computeSpotProbabilities(spotId, state, stats, runtime = {}, opt
   const totalW = rawWeights.reduce((a, b) => a + b, 0) || 1;
   const baseProbs = rawWeights.map((w) => w / totalW);
 
-  // Step 2: apply exact tier-upgrade mechanics (Quantum 7pc leap=2, Volt 7pc upgrade=1)
-  const pLeap = clamp(stats.leapChance || 0, 0, 1);
-  const pUpg = (1 - pLeap) * clamp(stats.upgradeChance || 0, 0, 1);
+  const pLeap = clamp(effStats.leapChance || 0, 0, 1);
+  const pUpg = (1 - pLeap) * clamp(effStats.upgradeChance || 0, 0, 1);
   const pStay = 1 - pLeap - pUpg;
 
   const finalProbs = new Array(pool.length).fill(0);
@@ -328,24 +336,31 @@ export function computeSpotProbabilities(spotId, state, stats, runtime = {}, opt
     applyShift(i, baseProbs[i] * pLeap, 2);
   }
 
-  // Variants & Crown expected multipliers
-  const crown = calcExactCrownProb(stats);
-  const variants = calcExactVariantProbs(stats);
-  const avgCrownMult = 1 + crown.totalProb * (0.55 + (stats.crownValueAdd || 0));
-  const avgWeightMult = 0.85 + 0.45 * (1 / (1 + crown.exp)); // exact mean of 0.85 + 0.45 * E[U^exp]
-  const overchargeMult = stats.visualTags?.has('thunderstorm') ? 1.22 : 1.0;
+  // Exact Crown, Variant & Weight*Crown covariance expectation!
+  const crown = calcExactCrownProb(effStats);
+  const variants = calcExactVariantProbs(effStats);
+  const crownValMul = 1.55 + (effStats.crownValueAdd || 0);
+  // Natural non-crown mean U^exp on [0, thresh] and crown mean on [thresh, 1]
+  const uNat = 1 / (1 + crown.exp);
+  const pForced = crown.forcedProb;
+  const pNatC = (1 - pForced) * crown.naturalProb;
+  const pNonC = Math.max(0, 1 - crown.totalProb);
+  const wForced = 0.85 + 0.45 * 0.97;
+  const wNatC = 0.85 + 0.45 * (0.5 * (crown.thresh + 1));
+  const wNonC = 0.85 + 0.45 * Math.max(0, Math.min(crown.thresh * 0.9, (uNat - crown.naturalProb * (0.5 * (crown.thresh + 1))) / Math.max(0.01, 1 - crown.naturalProb)));
+  const avgWeightCrownMult = pNonC * wNonC + (pNatC * wNatC + pForced * wForced) * crownValMul;
+  const overchargeMult = effStats.visualTags?.has('thunderstorm') ? 1.22 : 1.0;
 
-  // Rarity sums
   const rarityProbs = Object.fromEntries(RARITY_ORDER.map((r) => [r, 0]));
   const fishRows = pool.map((f, i) => {
     const p = finalProbs[i];
     rarityProbs[f.rarity] += p;
     const rMeta = RARITY_META[f.rarity];
-    const baseSingleVal = spot.baseValue * f.valueMult * rMeta.mult * avgWeightMult * overchargeMult * stats.valueMult;
-    const avgSingleVal = baseSingleVal * avgCrownMult * variants.avgVariantMult;
+    const baseSingleVal = spot.baseValue * f.valueMult * rMeta.mult * wNonC * overchargeMult * effStats.valueMult;
+    const avgSingleVal = spot.baseValue * f.valueMult * rMeta.mult * avgWeightCrownMult * overchargeMult * effStats.valueMult * variants.avgVariantMult;
     const evPerCatch = p * avgSingleVal;
     const crystalBase = f.rarity === 'mythic' ? 8 : f.rarity === 'legendary' ? 3 : f.rarity === 'epic' ? 1 : 0;
-    const expectedCrystal = crystalBase > 0 ? Math.max(1, Math.round(crystalBase * (stats.crystalMult || 1))) : 0;
+    const expectedCrystal = crystalBase > 0 ? Math.max(1, Math.round(crystalBase * (effStats.crystalMult || 1))) : 0;
     return {
       fish: f,
       rarityMeta: rMeta,
@@ -368,24 +383,24 @@ export function computeSpotProbabilities(spotId, state, stats, runtime = {}, opt
     r.evShare = r.evPerCatch / totalEvPerCatch;
   }
 
-  // Chest drop rate per catch (fishingLoop.js lines 536-540)
   const radarMult = (runtime.radarBuffCasts || 0) > 0 ? 1.85 : 1.0;
   const chestChance = runtime.frenzyActive
     ? 0.25
-    : Math.min(0.18, spot.chestDropRate * stats.chestRateMult * radarMult);
+    : Math.min(0.18, spot.chestDropRate * effStats.chestRateMult * radarMult);
   const chestOneIn = chestChance > 0 ? 1 / chestChance : Infinity;
 
-  // Spirit egg drop rate per catch (fishingLoop.js lines 546-552)
+  // Spirit egg drop rate per catch (respects maxBaits slot cap and increments catchesSinceEgg before roll!)
   const catchesSinceEgg = state.counters?.catchesSinceEgg || 0;
-  const activeBaits = state.activeBaits || [];
-  const baitEggAdd = activeBaits.includes('bait_chest') && (state.baits?.bait_chest || 0) > 0
+  const maxBaits = effStats.dualBait ? 2 : 1;
+  const activeBaits = (state.activeBaits || []).filter((bid) => (state.baits?.[bid] || 0) > 0).slice(0, maxBaits);
+  const baitEggAdd = activeBaits.includes('bait_chest')
     ? (BAIT_MAP.bait_chest.mods.eggAdd || 0) * 0.12
     : 0;
-  const pityActive = catchesSinceEgg >= 6500;
-  const baseEggChance = (0.00018 + baitEggAdd) * (stats.eggRateMult || 1);
+  const pityActive = catchesSinceEgg + 1 >= 6500;
+  const baseEggChance = (0.00018 + baitEggAdd) * (effStats.eggRateMult || 1);
   const eggChance = clamp(baseEggChance + (pityActive ? 0.015 : 0), 0, 1);
 
-  const epm = calcExpectedEPM({ ...state, currentSpotId: spot.id }, stats);
+  const epm = calcExpectedEPM({ ...state, currentSpotId: spot.id }, effStats, runtime);
   const chestsPerMin = epm.catchesPerMin * chestChance;
   const eggsPerHour = epm.catchesPerMin * 60 * eggChance;
 
@@ -874,7 +889,7 @@ export function computeLifetimeSummary(state, stats) {
   let heaviestRecords = [];
 
   for (const [fid, rec] of codexEntries) {
-    const f = FISH_LIST.find((x) => x.id === fid);
+    const f = FISH_MAP[fid];
     if (!f) continue;
     speciesByRarity[f.rarity] += 1;
     totalCaughtByRarity[f.rarity] += rec.count || 0;

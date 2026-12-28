@@ -6,8 +6,11 @@ import { rollGearFromChest, createGearItem, nextChestTier } from '../core/rng.js
 import { calcUpgradeCost, calcDismantleDust, calcForgeCost, MAX_GEAR_LEVEL, calcGearEffectivePower } from '../core/economy.js';
 
 export function openChests(store, chestId, count = 1) {
+  if (!Number.isFinite(count) || count <= 0) {
+    return { opened: 0, drops: [], upgradedCount: 0, autoDust: 0 };
+  }
   const avail = store.state.chests[chestId] || 0;
-  const toOpen = Math.min(avail, Math.max(1, count));
+  const toOpen = Math.min(avail, Math.floor(count));
   if (toOpen <= 0) return { opened: 0, drops: [], upgradedCount: 0, autoDust: 0 };
 
   const stats = store.stats;
@@ -58,13 +61,23 @@ export function openChests(store, chestId, count = 1) {
     }
   }
 
-  // Keep inventory tidy (cap at 180 by auto-dusting weakest unlocked common/uncommon overflow)
+  // Keep inventory tidy (cap at 180 by auto-dusting weakest UNLOCKED overflow — NEVER destroys locked gear!)
   if (store.state.inventory.length > 180) {
-    const overflow = store.state.inventory.splice(180);
-    for (const it of overflow) {
-      const d = calcDismantleDust(it, stats);
+    const excess = store.state.inventory.length - 180;
+    const candidates = store.state.inventory
+      .map((it, idx) => ({ it, idx, rIdx: RARITY_ORDER.indexOf(it.rarity), pow: calcGearEffectivePower(it) }))
+      .filter((c) => !c.it.locked)
+      .sort((a, b) => (a.rIdx - b.rIdx) || (a.pow - b.pow));
+    const dropSet = new Set();
+    for (let i = 0; i < Math.min(excess, candidates.length); i++) {
+      const c = candidates[i];
+      dropSet.add(c.idx);
+      const d = calcDismantleDust(c.it, stats);
       store.state.dust += d;
       autoDust += d;
+    }
+    if (dropSet.size > 0) {
+      store.state.inventory = store.state.inventory.filter((_, idx) => !dropSet.has(idx));
     }
   }
 

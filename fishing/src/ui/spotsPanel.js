@@ -112,22 +112,23 @@ export function renderSpotsPanel(container, store, ui) {
   });
 
   container.querySelector('#btn-depth-down')?.addEventListener('click', () => {
+    const prev = state.endlessDepth;
     state.endlessDepth = Math.max(0, state.endlessDepth - 1);
+    if (state.endlessDepth !== prev) ui.depthChange?.(state.endlessDepth, -1);
     store.touch('depth', true);
     ui.refresh();
   });
   container.querySelector('#btn-depth-up')?.addEventListener('click', () => {
     state.endlessDepth += 1;
+    ui.depthChange?.(state.endlessDepth, 1);
     store.touch('depth', true);
     ui.refresh();
   });
 
   container.querySelectorAll('[data-goto-spot]').forEach((b) => {
     b.addEventListener('click', () => {
-      state.currentSpotId = b.dataset.gotoSpot;
       sfxAudio.uiClick();
-      store.touch('spot-change', true);
-      ui.refresh();
+      ui.gotoSpot?.(b.dataset.gotoSpot);
     });
   });
 
@@ -139,12 +140,19 @@ export function renderSpotsPanel(container, store, ui) {
       if (!check.ok) return;
       state.coins -= sp.unlock.coins;
       state.unlockedSpots.push(sp.id);
-      state.currentSpotId = sp.id;
       sfxAudio.fever();
-      store.emit('stage-fx', { type: 'spot-unlock', spotId: sp.id });
       store.pushLog({ kind: 'special', text: `⛵ 解锁全新维度钓点：【${sp.name}】！额外获得 2 点天赋星辰！` });
       store.touch('spot-unlock', true);
-      ui.refresh();
+      if (ui.gotoSpot) {
+        ui.gotoSpot(sp.id);
+        setTimeout(() => {
+          if (state.currentSpotId === sp.id) store.emit('stage-fx', { type: 'spot-unlock', spotId: sp.id });
+        }, 420);
+      } else {
+        state.currentSpotId = sp.id;
+        store.emit('stage-fx', { type: 'spot-unlock', spotId: sp.id });
+        ui.refresh();
+      }
     });
   });
 
@@ -169,12 +177,13 @@ export function renderSpotsPanel(container, store, ui) {
       let mounted = false;
       if (idx >= 0) {
         state.activeBaits.splice(idx, 1);
+        sfxAudio.uiClick();
       } else {
         while (state.activeBaits.length >= maxBaits) state.activeBaits.shift();
         state.activeBaits.push(bid);
         mounted = true;
+        sfxAudio.baitEquip(bid);
       }
-      sfxAudio.uiClick();
       store.emit('stage-fx', { type: 'bait-change', baitId: bid, mounted });
       store.touch('bait-toggle', true);
       ui.refresh();

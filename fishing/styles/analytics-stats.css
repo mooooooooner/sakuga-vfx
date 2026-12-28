@@ -768,7 +768,7 @@
   color: #b11d42;
 }
 .st-val-zero {
-  color: #b4b0cf;
+  color: #6e6996;
   font-weight: 700;
 }
 .st-attr-table tfoot td {
@@ -962,7 +962,7 @@
   .st-chain-card > * { transform: none; }
 }
 @media (max-width: 520px) {
-  .st-speed-readouts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .st-speed-readouts { grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 6px; }
   .st-gear-strip { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .st-radar-stage { padding: 18px 6px 8px; min-height: 310px; }
 }

@@ -107,17 +107,22 @@ export function getFishVisualProfile(species) {
  * Computes the dramatic physical render size (in CSS px) for a leaping or swimming catch,
  * combining species size tier, actual rolled specimen weight within weightRange, and Crown bonus!
  */
-export function calcFishDisplayPx(species, weight, isCrown, stageWidth) {
+export function calcFishDisplayPx(species, weight, isCrown, stageWidth, stageHeight) {
   const prof = getFishVisualProfile(species);
   const [minW, maxW] = species?.weightRange || [1, 2];
   const normW = maxW > minW ? Math.max(0, Math.min(1, (weight - minW) / (maxW - minW))) : 0.5;
   // Specimen weight gives a real visible range (~0.80× smallest -> ~1.25× biggest, plus Crown +22%!)
   const weightScale = 0.80 + normW * 0.45;
-  const crownScale = isCrown ? 1.24 : 1.0;
-  const baseUnit = Math.max(46, Math.min(84, (stageWidth || 920) * 0.072));
+  const crownScale = isCrown ? 1.22 : 1.0;
+  const wRef = stageWidth || 920;
+  const hRef = stageHeight || Math.round(wRef * 0.625);
+  const baseUnit = Math.max(42, Math.min(78, Math.min(wRef * 0.068, hRef * 0.118)));
   const raw = baseUnit * prof.baseScale * weightScale * crownScale;
-  // Wide cinematic dynamic range: tiny clownfish ~28px vs Titan Cthulhu / Blue Whale ~295px!
-  return Math.max(28, Math.min(stageWidth ? stageWidth * 0.34 : 300, raw));
+  const softKnee = Math.min(wRef * 0.30, hRef * 0.46);
+  const maxCap = Math.min(wRef * 0.40, hRef * 0.58);
+  // Soft-compress past knee so Titans (Blue Whale, Kraken, Leviathan, Cthulhu) stay visibly differentiated!
+  const shaped = raw <= softKnee ? raw : softKnee + (raw - softKnee) * 0.32;
+  return Math.max(28, Math.min(maxCap, shaped));
 }
 
 // ─── Distinct Pet/Spirit Sizes, Silhouettes & Click-Interaction Behaviors ───

@@ -3,7 +3,7 @@
 // top catches, and filterable recent events while the game loops smoothly at 60fps.
 
 import { RARITY_ORDER } from '../data/spots.js';
-import { VARIANTS } from '../data/fish.js';
+import { VARIANTS, FISH_BY_SPOT } from '../data/fish.js';
 
 const BUCKET_SEC = 10;
 const MAX_BUCKETS = 24;
@@ -13,13 +13,23 @@ const MAX_EVENTS = 60;
 export class SessionTelemetry {
   constructor(store) {
     this.store = store;
+    this.reset();
+  }
+
+  reset() {
     this.startedAt = Date.now();
+    this.activeSec = 0;
     this.totalCatches = 0;
     this.totalCoins = 0;
     this.totalChests = 0;
     this.totalCrystals = 0;
     this.totalEggs = 0;
     this.crownCount = 0;
+    this.naturalCatches = 0;
+    this.expectedEpicPlus = 0;
+    this.expectedRarePlus = 0;
+    this.expectedCrown = 0;
+    this.expectedVariant = 0;
 
     this.rarityCounts = Object.fromEntries(RARITY_ORDER.map((r) => [r, 0]));
     this.variantCounts = Object.fromEntries(VARIANTS.map((v) => [v.id, 0]));
@@ -31,6 +41,18 @@ export class SessionTelemetry {
 
     this._lastBucketIdx = -1;
     this._ensureBucket(0);
+  }
+
+  recordActiveDt(dt) {
+    if (dt > 0 && Number.isFinite(dt)) this.activeSec += dt;
+  }
+
+  recordBonusCoins(ev) {
+    const amount = Number(ev?.amount) || 0;
+    if (amount <= 0) return;
+    const b = this._ensureBucket(this._bucketIndex());
+    this.totalCoins += amount;
+    b.coins += amount;
   }
 
   _bucketIndex() {
@@ -50,7 +72,6 @@ export class SessionTelemetry {
       return this.buckets[this.buckets.length - 1];
     }
     const startIdx = this._lastBucketIdx < 0 ? idx : this._lastBucketIdx + 1;
-    // Cap gap fill to avoid huge arrays after sleeping tab
     const actualStart = Math.max(startIdx, idx - MAX_BUCKETS + 1);
     for (let i = actualStart; i <= idx; i++) {
       this.buckets.push({
@@ -73,6 +94,44 @@ export class SessionTelemetry {
     this._ensureBucket(this._bucketIndex());
   }
 
+  _accumulateExpected(spotId) {
+    const stats = this.store.stats;
+    const pool = FISH_BY_SPOT[spotId];
+    if (!pool || !pool.length) return;
+    const luck = Math.min(3.5, Math.max(0, stats.luckAdd || 0));
+    let sumW = 0, wRare = 0, wEpic = 0;
+    for (const f of pool) {
+      const rIdx = RARITY_ORDER.indexOf(f.rarity);
+      const w = f.dropWeight * (rIdx >= 2 ? 1 + luck * 0.35 * (rIdx - 1) : 1);
+      sumW += w;
+      if (rIdx >= 2) wRare += w;
+      if (rIdx >= 3) wEpic += w;
+    }
+    if (sumW > 0) {
+      this.expectedRarePlus += wRare / sumW;
+      this.expectedEpicPlus += wEpic / sumW;
+    }
+    const crownBonus = Math.min(0.75, Math.max(0, stats.crownAdd || 0));
+    const exp = 1.55 - crownBonus * 0.35;
+    const thresh = Math.max(0.88, 0.982 - crownBonus * 0.12);
+    const natC = Math.max(0, Math.min(1, 1 - Math.pow(thresh, 1 / exp)));
+    const forcedC = Math.max(0, Math.min(1, stats.forcedCrownChance || 0));
+    this.expectedCrown += 1 - (1 - natC) * (1 - forcedC);
+
+    const varMult = Math.max(1, stats.variantMult || 1);
+    const unlockAll = !!stats.unlockAllVariants;
+    let wNorm = 0, wVar = 0;
+    for (const v of VARIANTS) {
+      if (v.id === 'normal') wNorm += v.weight;
+      else if (!v.unlockTalent || unlockAll) wVar += v.weight * varMult;
+    }
+    const vTot = wNorm + wVar || 1;
+    const pNorm = wNorm / vTot;
+    const pOvr = 1 - (1 - (stats.sakugaVariantChance || 0)) * (1 - (stats.eldritchMutateChance || 0));
+    this.expectedVariant += (1 - pNorm) + pNorm * pOvr;
+    this.naturalCatches += 1;
+  }
+
   recordCatch(res) {
     const { catchObj, value = 0, crystals = 0, eggDropped = false, isNewSpecies = false, perfectFlash = false, source = null } = res || {};
     if (!catchObj?.species) return;
@@ -84,6 +143,7 @@ export class SessionTelemetry {
     this.totalCrystals += crystals;
     if (eggDropped) this.totalEggs += 1;
     if (catchObj.isCrown) this.crownCount += 1;
+    this._accumulateExpected(catchObj.spotId || this.store.state.currentSpotId);
 
     this.rarityCounts[sp.rarity] = (this.rarityCounts[sp.rarity] || 0) + 1;
     const vid = catchObj.variant?.id || 'normal';
@@ -94,7 +154,6 @@ export class SessionTelemetry {
     b.coins += value;
     b.crystals += crystals;
 
-    // Track top session catches sorted by coin value
     const entry = {
       ts: Date.now(),
       species: sp,
@@ -144,7 +203,7 @@ export class SessionTelemetry {
   }
 
   getElapsedSec() {
-    return Math.max(1, (Date.now() - this.startedAt) / 1000);
+    return Math.max(1, this.activeSec > 0.5 ? this.activeSec : (Date.now() - this.startedAt) / 1000);
   }
 
   getSessionCPM() {

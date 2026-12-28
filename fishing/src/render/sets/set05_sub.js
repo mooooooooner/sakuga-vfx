@@ -907,6 +907,7 @@ export function createSetRenderer() {
     const phase = opts.phase || 'waiting';
     const waitProgress = clamp(opts.waitProgress ?? 0, 0, 1);
     const slot = opts.slot || 0;
+    if (phase === 'idle' || phase === 'casting') return;
     const isBiting = phase === 'biting';
 
     g.save();
@@ -2415,7 +2416,10 @@ export function createSetRenderer() {
       }
 
       case 'titan-pull': {
-        _triggerTitanPull(ex, ey, true, ctx);
+        const now = state.t ?? 0;
+        if (now - (state._lastTitanPullAt || -9) < 0.12) break;
+        state._lastTitanPullAt = now;
+        _triggerTitanPull(ex, ey, tierCount >= 7, ctx);
         break;
       }
 
@@ -2425,7 +2429,10 @@ export function createSetRenderer() {
         const isBigPull = tier >= 3 || isCrown;
 
         if (isBigPull) {
-          const isUltimate = tierCount >= 7 || tier >= 4 || isCrown;
+          const now = state.t ?? 0;
+          if (now - (state._lastTitanPullAt || -9) < 0.12) break;
+          state._lastTitanPullAt = now;
+          const isUltimate = tierCount >= 7;
           _triggerTitanPull(ex, ey, isUltimate, ctx);
         } else {
           // Crisp hydraulic recoil & emerald ping feedback even on everyday catches

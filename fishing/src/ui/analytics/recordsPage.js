@@ -88,6 +88,7 @@ export function createRecordsPage({ store, loop, telemetry, ui, hub, opts }) {
   let lastHeavySig = '';
   let lastLedgerSig = '';
   let lastFeedSig = '';
+  let replayTimers = [];
 
   function buildSkeleton() {
     root.innerHTML = `
@@ -557,15 +558,20 @@ export function createRecordsPage({ store, loop, telemetry, ui, hub, opts }) {
 
     const theoCrownProb = spotProbs.crown?.totalProb || 0;
     const theoVarProb = spotProbs.variants?.anyVariantProb || 0;
-    const expCrown = total * theoCrownProb;
-    const expVariant = total * theoVarProb;
+    const hasAcc = (telemetry.naturalCatches || 0) > 0;
+    const expCrown = hasAcc ? (telemetry.expectedCrown || 0) : total * theoCrownProb;
+    const expVariant = hasAcc ? (telemetry.expectedVariant || 0) : total * theoVarProb;
+    const expRarePlus = hasAcc ? (telemetry.expectedRarePlus || 0) : total * RARITY_ORDER.slice(2).reduce((a, r) => a + (spotProbs.rarityProbs[r] || 0), 0);
+    const expEpicPlus = hasAcc ? (telemetry.expectedEpicPlus || 0) : total * RARITY_ORDER.slice(3).reduce((a, r) => a + (spotProbs.rarityProbs[r] || 0), 0);
 
-    const sig = `${spot.id}|${total}|${telemetry.crownCount}|${empVariantTotal}|${theoCrownProb.toFixed(4)}|${theoVarProb.toFixed(4)}|` +
+    const sig = `${spot.id}|${total}|${telemetry.crownCount}|${empVariantTotal}|${expCrown.toFixed(3)}|${expVariant.toFixed(3)}|${expRarePlus.toFixed(3)}|${expEpicPlus.toFixed(3)}|${theoCrownProb.toFixed(4)}|${theoVarProb.toFixed(4)}|` +
       RARITY_ORDER.map((r) => `${rCounts[r] || 0}:${(spotProbs.rarityProbs[r] || 0).toFixed(5)}`).join(',');
     if (!force && sig === lastLuckSig) return;
     lastLuckSig = sig;
 
-    refs.luckSub.textContent = `当前钓点：${spot.name} · 实时对比本次会话 ${fmtNum(total)} 竿采样（理论含幸运/套装/鱼饵加成）`;
+    refs.luckSub.textContent = hasAcc
+      ? `累计按每竿实际钓点与加成累加期望（当前钓点：${spot.name} · 样本 ${fmtNum(total)} 竿）`
+      : `当前钓点：${spot.name} · 实时对比本次会话 ${fmtNum(total)} 竿采样（理论含幸运/套装/鱼饵加成）`;
 
     // Weighted luck index for overall stamp
     let overallBadge = `<span class="an-stamp"><span>⏳ 样本采集中 (${total}/${MIN_LUCK_SAMPLE})</span></span>`;
@@ -579,9 +585,13 @@ export function createRecordsPage({ store, loop, telemetry, ui, hub, opts }) {
       else overallBadge = `<span class="an-stamp dark"><span>🌀 蓄力待爆 ×${luckRatio.toFixed(2)}</span></span>`;
     }
 
+    const empRarePlus = RARITY_ORDER.slice(2).reduce((a, r) => a + (rCounts[r] || 0), 0);
+    const empEpicPlus = RARITY_ORDER.slice(3).reduce((a, r) => a + (rCounts[r] || 0), 0);
     refs.luckVerdict.innerHTML = `
-      <span class="rc-verdict-chip">✨ 皇冠命中：<strong>${telemetry.crownCount}</strong> / 期望 ${expCrown.toFixed(2)}</span>
-      <span class="rc-verdict-chip">🌈 变异命中：<strong>${empVariantTotal}</strong> / 期望 ${expVariant.toFixed(2)}</span>
+      <span class="rc-verdict-chip">💠 稀有+: <strong>${empRarePlus}</strong> / 期望 ${expRarePlus.toFixed(1)}</span>
+      <span class="rc-verdict-chip">🌟 史诗+: <strong>${empEpicPlus}</strong> / 期望 ${expEpicPlus.toFixed(2)}</span>
+      <span class="rc-verdict-chip">✨ 皇冠：<strong>${telemetry.crownCount}</strong> / 期望 ${expCrown.toFixed(2)}</span>
+      <span class="rc-verdict-chip">🌈 变异：<strong>${empVariantTotal}</strong> / 期望 ${expVariant.toFixed(2)}</span>
       ${overallBadge}
     `;
 
@@ -990,10 +1000,13 @@ export function createRecordsPage({ store, loop, telemetry, ui, hub, opts }) {
     },
     replay() {
       if (!refs) return;
+      replayTimers.forEach((id) => clearTimeout(id));
+      replayTimers = [];
       Object.values(refs.stats).forEach((el, idx) => {
-        setTimeout(() => {
+        const tid = setTimeout(() => {
           if (el?.isConnected) el.hit?.(idx % 3 === 0 ? 'big' : 'normal');
         }, idx * 45);
+        replayTimers.push(tid);
       });
       if (!refs.lineChart.hidden) refs.lineChart.replay?.();
       refs.donutChart.replay?.();
@@ -1018,6 +1031,8 @@ export function createRecordsPage({ store, loop, telemetry, ui, hub, opts }) {
       }
     },
     destroy() {
+      replayTimers.forEach((id) => clearTimeout(id));
+      replayTimers = [];
       ac?.abort();
       ac = null;
       root = null;

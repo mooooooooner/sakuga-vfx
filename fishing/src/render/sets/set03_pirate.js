@@ -2496,6 +2496,7 @@ export function createSetRenderer() {
         slot = 0,
       } = opts;
 
+      if (phase === 'idle' || phase === 'casting') return;
       const isBiting = phase === 'biting';
       const wp = clamp(Number(waitProgress) || 0, 0, 1);
 

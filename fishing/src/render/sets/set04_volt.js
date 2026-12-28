@@ -1311,6 +1311,7 @@ export function createSetRenderer() {
         slot = 0,
       } = opts;
 
+      if (phase === 'idle' || phase === 'casting') return;
       const isBiting = phase === 'biting' || phase === 'reeling';
       const charge = clamp(isBiting ? 1 : waitProgress, 0, 1);
       const tick15 = Math.floor(t * 15);
@@ -2291,7 +2292,10 @@ export function createSetRenderer() {
         }
 
         case 'thunder-strike': {
-          launchThunderUltimate(payload, ctx);
+          if (_ultImpactCd <= 0) {
+            launchThunderUltimate(payload, ctx);
+            _ultImpactCd = 2.6;
+          }
           break;
         }
 

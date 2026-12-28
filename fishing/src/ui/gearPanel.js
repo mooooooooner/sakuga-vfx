@@ -238,6 +238,12 @@ export function openGearDetailModal(uid, store, ui) {
   const dustBack = calcDismantleDust(item, stats);
   const isMax = (item.level || 1) >= MAX_GEAR_LEVEL;
   const eqCount = stats.setCounts[item.setId] || 0;
+  let affordSteps = 0;
+  let simCoins = store.state.coins;
+  for (let s = 0; s < 5 && (item.level || 1) + s < MAX_GEAR_LEVEL; s++) {
+    const c = calcUpgradeCost({ ...item, level: (item.level || 1) + s }, stats);
+    if (simCoins >= c) { simCoins -= c; affordSteps++; } else break;
+  }
 
   ui.openModal(`
     <div style="display:flex;align-items:center;gap:14px">
@@ -261,7 +267,7 @@ export function openGearDetailModal(uid, store, ui) {
       <div style="font-weight:900;font-size:13px;margin-bottom:4px">装备词缀（每 +5 级词缀大幅增强）</div>
       ${(item.affixes || []).map((af) => {
         const def = AFFIX_MAP[af.id];
-        const scaled = Math.round(af.value * (1 + Math.floor(((item.level || 1) - 1) / 5) * 0.18));
+        const scaled = Math.round(af.value * (1 + Math.floor(((item.level || 1) - 1) / 5) * 0.12));
         return `<div class="stat-row"><span>✦ ${esc(def?.label || af.id)}</span><strong>+${scaled}${def?.unit || ''}</strong></div>`;
       }).join('')}
     </div>
@@ -271,8 +277,8 @@ export function openGearDetailModal(uid, store, ui) {
         <button id="m-upg1" class="sk-btn gold" type="button" ${isMax || store.state.coins < cost1 ? 'disabled' : ''}>
           ${isMax ? '已满级' : `⬆️ 强化 +1 (🪙 ${fmtNum(cost1)})`}
         </button>
-        <button id="m-upg5" class="sk-btn pri" type="button" ${isMax || store.state.coins < cost1 ? 'disabled' : ''}>
-          ⬆️ 连续强化 ×5
+        <button id="m-upg5" class="sk-btn pri" type="button" ${isMax || affordSteps < 2 ? 'disabled' : ''}>
+          ${isMax ? '已满级' : affordSteps >= 5 ? '⬆️ 连续强化 ×5' : affordSteps >= 2 ? `⬆️ 连续强化 ×${affordSteps}` : '⬆️ 连续强化 ×5'}
         </button>
       </div>
       <div style="display:flex;gap:8px;flex-wrap:wrap">

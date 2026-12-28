@@ -37,8 +37,8 @@ const PAL = {
   verdigris: '#5ce6dd',
 };
 
-const MAX_SURGES = 6;
-const MAX_HOMING_FLAMES = 24;
+const MAX_SURGES = 3;
+const MAX_HOMING_FLAMES = 14;
 const MAX_CLONE_PULSES = 12;
 const MAX_CAST_SWIRLS = 6;
 
@@ -1373,7 +1373,11 @@ export function createSetRenderer() {
     // Spawn crisp spectral-cyan calligraphy stamp via vfxEngine if available; else self-drawn fallback
     let stampHandledByVfx = false;
     if (vfx && typeof vfx.spawnKanji === 'function') {
-      vfx.spawnKanji(kanjiWord, sx + (synced ? 14 : -8) * sc, sy - (94 + (synced ? 16 : 0)) * sc, {
+      const W = ctx?.W || 960;
+      const H = ctx?.H || 540;
+      const kx = clamp(sx + (synced ? 14 : -8) * sc, 82, Math.max(82, W - 82));
+      const ky = clamp(sy - (94 + (synced ? 16 : 0)) * sc, 64, Math.max(64, H - 72));
+      vfx.spawnKanji(kanjiWord, kx, ky, {
         scale: (synced ? 0.88 : 0.72) * sc,
         rot: synced ? -0.18 : -0.11,
         fill: PAL.cyan,
@@ -1894,6 +1898,7 @@ export function createSetRenderer() {
         slot = 0,
       } = opts;
 
+      if (phase === 'idle' || phase === 'casting') return;
       const isBiting = phase === 'biting';
       const wp = clamp(waitProgress, 0, 1);
       const pulse = 0.88 + 0.12 * Math.sin(t * (isBiting ? 14 : 3.6) + slot * 2);
@@ -2521,8 +2526,12 @@ export function createSetRenderer() {
       const vfx = ctx?.vfx || state.lastVfx;
 
       if (eventType === 'ghost-catch') {
+        const cx = _resolveCoord(payload?.xNorm, W, 0.58);
+        const isDup =
+          state.time - state.lastEventStamp < 0.08 && Math.abs(state.lastEventX - cx) < 28;
+        if (isDup) return;
         state.lastEventStamp = state.time;
-        state.lastEventX = _resolveCoord(payload?.xNorm, W, 0.58);
+        state.lastEventX = cx;
         _triggerSpectralSpiritSurge(payload, ctx, tierCount >= 7 || !!payload?.forceSurge);
         return;
       }
@@ -2531,7 +2540,7 @@ export function createSetRenderer() {
         const cx = _resolveCoord(payload?.xNorm, W, 0.62);
         const cy = _resolveCoord(payload?.yNorm, H, 0.72);
 
-        // If a ghost sailor catch was routed through 'catch' with source tag, trigger surge (deduped)
+        // Ghost sailor catches are driven exclusively by 'ghost-catch' (deduped safety guard)
         if (payload?.source === '幽灵猫水手') {
           const isDup =
             state.time - state.lastEventStamp < 0.08 && Math.abs(state.lastEventX - cx) < 28;
@@ -2549,7 +2558,8 @@ export function createSetRenderer() {
         state.lanternCharge = Math.min(1.2, state.lanternCharge + 0.28);
         state.lanternSwayVel += -0.3;
 
-        if (tierCount >= 7 && state.time - state.lastGhostCatchAt < 1.35) {
+        const dtGhost = state.time - state.lastGhostCatchAt;
+        if (tierCount >= 7 && dtGhost > 0.08 && dtGhost < 1.35) {
           // Synced catch wave with Koma + Ghost Fleet!
           _triggerSpectralSpiritSurge({ ...payload, synced: true }, ctx, true);
         } else {

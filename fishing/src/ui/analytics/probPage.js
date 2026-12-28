@@ -112,15 +112,19 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
   let lastChestProb = null;
   let lastEggProb = null;
   let lastSimRes = null;
+  let bindAC = null;
 
   // Cached DOM refs
   const refs = {};
 
+  function hasSimOverrides() {
+    return sim.mode !== 'live' || SIM_TOGGLES.some((t) => sim[t.key]);
+  }
+
   function getRealProbSignature() {
     const st = store.state;
     const rt = store.runtime;
-    const statsRes = computeSimulatedStats(st, rt, { mode: 'live' });
-    const s = statsRes.stats;
+    const s = store.stats || computeSimulatedStats(st, rt, { mode: 'live' }).stats;
     return [
       selectedSpotId,
       selectedChestId,
@@ -445,6 +449,10 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
   }
 
   function bindEvents() {
+    bindAC?.abort();
+    bindAC = new AbortController();
+    const { signal } = bindAC;
+
     // Spot selector
     root.querySelectorAll('[data-spot-btn]').forEach((btn) => {
       btn.addEventListener('click', () => {
@@ -454,7 +462,7 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
         selectedSpotId = sid;
         selectedChestId = SPOT_MAP[sid].chestId;
         renderProbabilities(true);
-      });
+      }, { signal });
     });
 
     // Mode switch
@@ -466,7 +474,7 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
         sim = { ...sim, mode };
         renderProbabilities(true);
         popKpis();
-      });
+      }, { signal });
     });
 
     // Sim toggle chips
@@ -477,7 +485,7 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
         sim = { ...sim, [key]: !sim[key] };
         renderProbabilities(true);
         popKpis();
-      });
+      }, { signal });
     });
 
     // Reset button
@@ -491,7 +499,7 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
       if (refs.sortSelect) refs.sortSelect.value = 'default';
       renderProbabilities(true);
       popKpis();
-    });
+    }, { signal });
 
     // Donut slice click cross-filter
     refs.rarityDonut?.addEventListener('select', (e) => {
@@ -504,7 +512,7 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
       }
       renderRarityFilterState();
       renderFishTable();
-    });
+    }, { signal });
 
     // Exact rarity chips click cross-filter
     refs.exactRarityChips?.addEventListener('click', (e) => {
@@ -515,7 +523,7 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
       rarityFilter = rarityFilter === r ? 'all' : r;
       renderRarityFilterState();
       renderFishTable();
-    });
+    }, { signal });
 
     // Comparison bar click cross-filter
     refs.cmpList?.addEventListener('click', (e) => {
@@ -526,7 +534,7 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
       rarityFilter = rarityFilter === r ? 'all' : r;
       renderRarityFilterState();
       renderFishTable();
-    });
+    }, { signal });
 
     // Table rarity filter chips
     refs.rarityFilters?.addEventListener('click', (e) => {
@@ -536,14 +544,14 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
       rarityFilter = btn.dataset.rfilter;
       renderRarityFilterState();
       renderFishTable();
-    });
+    }, { signal });
 
     // Table sort select
     refs.sortSelect?.addEventListener('change', () => {
       sfxAudio.uiClick();
       sortMode = refs.sortSelect.value || 'default';
       renderFishTable();
-    });
+    }, { signal });
 
     // Table row click -> Detail modal
     refs.fishTbody?.addEventListener('click', (e) => {
@@ -551,7 +559,7 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
       if (!tr || !lastSpotProb) return;
       sfxAudio.uiClick();
       openFishDetailModal(tr.dataset.fishId);
-    });
+    }, { signal });
 
     // Chest selector
     root.querySelectorAll('[data-chest-btn]').forEach((btn) => {
@@ -561,7 +569,7 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
         sfxAudio.uiClick();
         selectedChestId = cid;
         renderChestSection(true);
-      });
+      }, { signal });
     });
   }
 
@@ -1287,7 +1295,9 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
     const st = store.state;
     const rt = store.runtime;
 
-    lastSimRes = computeSimulatedStats(st, rt, sim);
+    lastSimRes = (!hasSimOverrides() && store.stats)
+      ? { state: st, stats: store.stats, runtime: rt, isSimulated: false, activeLabels: [] }
+      : computeSimulatedStats(st, rt, sim);
     const bareRes = computeSimulatedStats(st, rt, { mode: 'bare' });
 
     lastSpotProb = computeSpotProbabilities(selectedSpotId, lastSimRes.state, lastSimRes.stats, lastSimRes.runtime);
@@ -1332,13 +1342,20 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
         if (!tr) return;
         const empTd = tr.lastElementChild;
         if (empTd) {
-          empTd.innerHTML = computeEmpiricalCellHtml(row, spotLifetimeTotal, realCodex[row.fish.id] || null, sessCounts[row.fish.id] || 0);
+          const nextHtml = computeEmpiricalCellHtml(row, spotLifetimeTotal, realCodex[row.fish.id] || null, sessCounts[row.fish.id] || 0);
+          if (empTd.dataset.empHtml !== nextHtml) {
+            empTd.dataset.empHtml = nextHtml;
+            empTd.innerHTML = nextHtml;
+          }
         }
         const discBadge = tr.querySelector('.pb-disc-badge');
         const rec = realCodex[row.fish.id];
         if (discBadge && rec) {
-          discBadge.className = 'pb-disc-badge owned';
-          discBadge.textContent = rec.crown ? '👑已冠' : '已收';
+          const nextTxt = rec.crown ? '👑已冠' : '已收';
+          if (discBadge.textContent !== nextTxt) {
+            discBadge.className = 'pb-disc-badge owned';
+            discBadge.textContent = nextTxt;
+          }
           tr.classList.remove('is-undisc');
         }
       });
@@ -1405,6 +1422,8 @@ export function createProbPage({ store, loop, telemetry, ui, hub, opts = {} }) {
 
     destroy() {
       destroyed = true;
+      bindAC?.abort();
+      bindAC = null;
       root = null;
       hostEl = null;
       Object.keys(refs).forEach((k) => delete refs[k]);

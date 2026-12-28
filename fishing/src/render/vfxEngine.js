@@ -11,7 +11,11 @@
 export const INK = '#1d1a4a';
 export const TAU = Math.PI * 2;
 
-export const clamp = (v, a = 0, b = 1) => (v < a ? a : v > b ? b : v);
+export const clamp = (v, a = 0, b = 1) => {
+  const n = Number(v);
+  if (!Number.isFinite(n)) return a;
+  return n < a ? a : n > b ? b : n;
+};
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const easeOutCubic = (t) => {
   const u = 1 - clamp(t, 0, 1);
@@ -1424,6 +1428,7 @@ export function drawSpeedLines(g, W, H, opts = {}) {
     color = INK,
     alpha = 0.28,
     time = 0,
+    seed = 0,
     thickness = 3.2,
   } = opts;
 
@@ -1432,7 +1437,7 @@ export function drawSpeedLines(g, W, H, opts = {}) {
   const n = clamp(Math.round(count), 6, 120);
   const outerR = Math.hypot(Math.max(cx, W - cx), Math.max(cy, H - cy)) * 1.08 + 24;
   // Quantize to ~15fps for authentic hand-inked anime "on-twos" vibration energy
-  const frameStep = Math.floor(time * 15);
+  const frameStep = Math.floor(time * 15) + (Number(seed) || 0);
 
   g.save();
   g.globalAlpha *= clamp(alpha, 0, 1);
@@ -2211,8 +2216,20 @@ function _drawImpactFrameOverlay(g, W, H, frame) {
 // ═══════════════════════════════════════════════════════════════════════════
 
 const MAX_PARTICLES = 240;
-const MAX_TRANSIENTS = 40;
+const MAX_TRANSIENTS = 88;
 const MAX_BACK_FX = 36;
+const TRANSIENT_KIND_CAPS = {
+  smoke: 22,
+  splashCrown: 10,
+  shockRing: 16,
+  starburst: 14,
+  slash: 12,
+  lightning: 12,
+  kira: 24,
+  kanji: 8,
+};
+const _REDUCED_MOTION = () =>
+  typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
 export class StageVFXEngine {
   constructor() {
@@ -2225,7 +2242,7 @@ export class StageVFXEngine {
     this._time = 0;
     this._seedSeq = 1;
     this._backFx = [];     // Ripples & underwater glow flares (bounded <= MAX_BACK_FX)
-    this._transients = []; // Splash crowns, starbursts, slashes, lightning, smoke puffs, kiras, kanjis (bounded <= MAX_TRANSIENTS)
+    this._transients = []; // Splash crowns, starbursts, slashes, lightning, smoke puffs, kiras, kanjis (priority-capped)
     this._particles = [];  // Crafted anime particles & splash droplets (bounded <= MAX_PARTICLES)
   }
 
@@ -2235,6 +2252,26 @@ export class StageVFXEngine {
   }
 
   _pushBounded(arr, item, maxLen) {
+    if (arr === this._transients && item?.kind && TRANSIENT_KIND_CAPS[item.kind]) {
+      const cap = TRANSIENT_KIND_CAPS[item.kind];
+      let count = 0;
+      let firstIdx = -1;
+      for (let i = 0; i < arr.length; i++) {
+        if (arr[i].kind === item.kind) {
+          if (firstIdx < 0) firstIdx = i;
+          count++;
+        }
+      }
+      if (count >= cap && firstIdx >= 0) {
+        arr.splice(firstIdx, 1);
+      } else if (arr.length >= maxLen) {
+        // Evict lowest-priority ambient transient first so hero kanji/starburst/lightning survive!
+        const victim = arr.findIndex((t) => t.kind === 'smoke' || t.kind === 'kira' || t.kind === 'shockRing');
+        arr.splice(victim >= 0 ? victim : 0, 1);
+      }
+      arr.push(item);
+      return;
+    }
     if (arr.length >= maxLen) {
       arr.shift();
     }
@@ -2253,12 +2290,14 @@ export class StageVFXEngine {
   }
 
   addCameraShake(amount) {
+    if (_REDUCED_MOTION()) return;
     const a = Number(amount) || 0;
     if (a <= 0) return;
     this.shake = Math.min(28, Math.max(this.shake, a) + Math.min(this.shake, a) * 0.25);
   }
 
   triggerImpactFrame(duration = 0.12, style = 'noir', hitStop = 0.04) {
+    if (_REDUCED_MOTION()) return;
     const dur = Math.max(0.03, Number(duration) || 0.12);
     this.impactFrame = { t: 0, dur, style: style || 'noir' };
     if (hitStop > 0) {
@@ -2406,7 +2445,8 @@ export class StageVFXEngine {
       mist = true,
     } = opts;
 
-    const sc = Math.max(0.35, scale) * (0.85 + Math.max(1, tier) * 0.22);
+    const rawSc = Math.max(0.35, scale) * (0.80 + Math.max(1, tier) * 0.16);
+    const sc = Math.min(2.25, rawSc);
     const shade = _tintHex(color, 0.56, '#2b9cd8');
 
     // Back-layer double anime water ripple + underwater impact flare
@@ -2416,20 +2456,20 @@ export class StageVFXEngine {
       dur: 0.78 + tier * 0.08,
       color: foamColor,
       accent: color,
-      lw: 2.2 + sc * 0.7,
+      lw: 2.2 + Math.min(2.0, sc * 0.6),
       doubleRing: true,
     });
     this._spawnGlowFlare(x, y + 3, 38 * sc, 13 * sc, color, 0.36, 0.48);
 
-    // Rising Sakuga anime water crown
+    // Rising Sakuga anime water crown (dramatic sculpted plume, never eats the whole stage)
     this._pushBounded(this._transients, {
       kind: 'splashCrown',
       x, y,
       t: 0,
       delay: 0,
-      dur: 0.58 + tier * 0.07,
-      width: 58 * sc,
-      height: 44 * sc,
+      dur: 0.54 + tier * 0.06,
+      width: 56 * sc,
+      height: 36 * sc,
       fill: foamColor,
       mid: color,
       shade,
@@ -2464,26 +2504,27 @@ export class StageVFXEngine {
       }, MAX_PARTICLES);
     }
 
-    // Lingering cel-shaded water spray mist puffs
+    // Lingering cel-shaded water spray mist puffs (tighter radius & softer alpha for readability)
     if (mist) {
-      const mistN = Math.min(4, 2 + Math.floor(tier * 0.6));
+      const mistN = Math.min(4, 2 + Math.floor(tier * 0.5));
+      const mistSc = Math.min(1.65, sc);
       for (let i = 0; i < mistN; i++) {
         this._pushBounded(this._transients, {
           kind: 'smoke',
-          x: x + _rnd(-18, 18) * sc,
-          y: y - _rnd(4, 16) * sc,
-          vx: _rnd(-26, 26) * sc,
-          vy: _rnd(-42, -18) * sc,
-          size: _rnd(8, 13.5) * sc,
+          x: x + _rnd(-20, 20) * mistSc,
+          y: y - _rnd(2, 14) * mistSc,
+          vx: _rnd(-28, 28) * mistSc,
+          vy: _rnd(-36, -14) * mistSc,
+          size: _rnd(7.5, 11.5) * mistSc,
           fill: foamColor,
           shade: color,
           rim: '#ffffff',
           lobes: 4,
           seed: this._nextSeed(),
-          alpha: 0.58,
+          alpha: 0.52,
           t: 0,
           delay: i * 0.035,
-          dur: _rnd(0.5, 0.78),
+          dur: _rnd(0.48, 0.72),
         }, MAX_TRANSIENTS);
       }
     }
@@ -2499,6 +2540,9 @@ export class StageVFXEngine {
       rings = 2,
       kanji = null,
       kanjiStyle = {},
+      kanjiOffsetX = 0,
+      kanjiOffsetY = -34,
+      kanjiScale = 0.95,
       shake = 0,
       impactFrame = null,
     } = opts;
@@ -2571,8 +2615,8 @@ export class StageVFXEngine {
     }
 
     if (kanji) {
-      this.spawnKanji(kanji, x, y - 34 * sc, {
-        scale: 0.95 * sc,
+      this.spawnKanji(kanji, x + kanjiOffsetX, y + kanjiOffsetY * sc, {
+        scale: kanjiScale * sc,
         ...kanjiStyle,
       });
     }
@@ -2602,6 +2646,7 @@ export class StageVFXEngine {
       angle = -0.4,
       sweep = 1.65,
       color = '#ff5fa8',
+      midColor = null,
       edgeColor = '#5a4fd8',
       coreColor = '#ffffff',
       thickness = 20,
@@ -2617,7 +2662,7 @@ export class StageVFXEngine {
       radius, angle, sweep,
       thickness,
       coreColor,
-      midColor: color,
+      midColor: midColor || color,
       edgeColor,
       inkColor: INK,
       t: 0,
@@ -2896,8 +2941,8 @@ export class StageVFXEngine {
    * fractal lightning, crafted anime particles, kira glints, calligraphy kanji stamps,
    * and strictly stage-confined Sakuga Impact Frames).
    */
-  drawFront(g, W, H) {
-    // 1. Splash crowns & cel smoke puffs (mid-front volumetric layer)
+  drawMid(g) {
+    // 1. Splash crowns & cel smoke puffs (sit BEHIND leaping fish so hero catches stay crystal clear!)
     for (let i = 0; i < this._transients.length; i++) {
       const tr = this._transients[i];
       if (tr.delay > 0) continue;
@@ -2934,6 +2979,10 @@ export class StageVFXEngine {
         }
       }
     }
+  }
+
+  drawFront(g, W, H, opts = {}) {
+    if (!opts?.skipMid) this.drawMid(g);
 
     // 2. Impact shock rings, starbursts, anime slashes & fractal lightning
     for (let i = 0; i < this._transients.length; i++) {

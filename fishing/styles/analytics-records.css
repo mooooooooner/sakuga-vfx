@@ -374,7 +374,7 @@
 }
 
 .rc-luck-stamp.is-lucky {
-  background: linear-gradient(90deg, #ff5fa8, #ff8552);
+  background: linear-gradient(90deg, #d92678, #d95a1e);
   color: #fff;
   box-shadow: 2px 2px 0 var(--ink);
 }
@@ -579,7 +579,7 @@
 }
 
 .rc-mini-badge.is-new {
-  background: #ff5fa8;
+  background: #d92678;
   color: #fff;
 }
 
@@ -773,12 +773,14 @@
     gap: 7px 10px;
   }
   .rc-luck-nums {
+    grid-column: 1 / -1;
     align-items: flex-start;
     flex-direction: row;
     flex-wrap: wrap;
     gap: 4px 10px;
   }
   .rc-luck-stamp-cell {
+    grid-column: 1 / -1;
     justify-content: flex-end;
   }
 }

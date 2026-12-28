@@ -1221,11 +1221,17 @@ const add = (life, draw, L) => { const p = { t: 0, life, draw }; if (!calm) { L 
 // an effect with no end: it draws every frame until its handle is marked dead. layer puts it on a component's back layer.
 const persist = (draw, layer) => add(Infinity, draw, layer);
 function tick(dt) {
-  for (const L of layers) {
+  for (let i = layers.length - 1; i >= 0; i--) {
+    const L = layers[i];
+    if (L !== front && (!L.c || !L.c.isConnected)) {
+      L.live.length = 0;
+      L.dirty = false;
+      layers.splice(i, 1);
+      continue;
+    }
     if (!L.c || (!L.live.length && !L.dirty)) continue;
     let ox = scrollX, oy = scrollY;
     if (L !== front) {   // a back layer: keep its pixels matched to where it sits
-      if (!L.c.isConnected) { L.live = []; L.dirty = false; continue; }
       const r = L.c.getBoundingClientRect(), w = Math.round(r.width * dpr), h = Math.round(r.height * dpr);
       if (L.c.width !== w) L.c.width = w; if (L.c.height !== h) L.c.height = h; ox += r.left; oy += r.top;
     }

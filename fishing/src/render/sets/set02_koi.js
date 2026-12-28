@@ -1980,6 +1980,7 @@ export function createSetRenderer() {
         slot = 0,
       } = opts;
 
+      if (phase === 'idle' || phase === 'casting') return;
       const isBiting = phase === 'biting';
       const pulse = 1 + (isBiting ? Math.sin(t * 26) * 0.16 : Math.sin(t * 3.4 + slot) * 0.06);
       const wy = y + 6; // water surface plane directly underneath bobber sprite

@@ -7,6 +7,7 @@
 import { sfxAudio } from '../../core/audio.js';
 import { fmtNum } from '../../core/format.js';
 import { SPOT_MAP } from '../../data/spots.js';
+import { calcTotalTalentPoints, calcSpentTalentPoints } from '../../core/economy.js';
 import { createLevelPage } from './levelPage.js';
 import { createProbPage } from './probPage.js';
 import { createStatsPage } from './statsPage.js';
@@ -96,10 +97,12 @@ export class AnalyticsHub {
 
   _unmountCurrent() {
     if (this._currentController?.destroy) {
-      try { this._currentController.destroy(); } catch {}
+      try { this._currentController.destroy(); } catch { /* ignore */ }
     }
     this._currentController = null;
     if (this.pageHost) this.pageHost.innerHTML = '';
+    // Clean up any stray floating sakuga SFX overlays spawned by charts
+    document.querySelectorAll('canvas.sakuga-fx, .an-sfx-float').forEach((el) => el.remove());
   }
 
   switchPage(pageId, opts = {}, force = false) {
@@ -110,7 +113,9 @@ export class AnalyticsHub {
     }
     this.activePageId = def.id;
     this.rootEl.querySelectorAll('[data-an-tab]').forEach((b) => {
-      b.classList.toggle('is-active', b.dataset.anTab === def.id);
+      const on = b.dataset.anTab === def.id;
+      b.classList.toggle('is-active', on);
+      b.setAttribute('aria-selected', on ? 'true' : 'false');
     });
 
     this._unmountCurrent();
@@ -139,17 +144,17 @@ export class AnalyticsHub {
     if (!this.liveTextEl) return;
     const state = this.store.state;
     const spot = SPOT_MAP[state.currentSpotId] || SPOT_MAP.spot1;
-    const status = this.loop.pausedFishing ? '已暂停挂机' : '后台垂钓中';
+    const paused = !!this.loop.pausedFishing;
+    const status = paused ? '已暂停挂机' : '后台垂钓中';
     const fever = this.store.runtime.feverActive ? ' · 🔥FEVER' : '';
     this.liveTextEl.textContent = `${spot.name} · ${status}${fever} · 🪙${fmtNum(state.coins)}`;
+    this.rootEl.querySelector('#an-live-pill')?.classList.toggle('is-paused', paused);
 
-    // Dynamic badge on Level tab when TP available
     const lvBadge = this.rootEl.querySelector('[data-an-badge="level"]');
     if (lvBadge) {
-      const tpDot = document.querySelector('#dot-tp');
-      const hasTp = tpDot && !tpDot.hidden;
-      lvBadge.hidden = !hasTp;
-      lvBadge.textContent = hasTp ? `${tpDot.textContent}点` : '';
+      const availTP = Math.max(0, calcTotalTalentPoints(state) - calcSpentTalentPoints(state));
+      lvBadge.hidden = availTP <= 0;
+      lvBadge.textContent = availTP > 0 ? `${availTP}点` : '';
     }
     const recBadge = this.rootEl.querySelector('[data-an-badge="records"]');
     if (recBadge) {

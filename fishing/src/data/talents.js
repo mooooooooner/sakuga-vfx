@@ -1,4 +1,4 @@
-// Constellation Talent Star Map: 1 Center Origin + 4 Branches x (5 stat nodes + 3 game-changing Keystones) = 33 nodes!
+// Constellation Talent Star Map: 1 Center Origin + 4 Branches x 6 nodes = 25 nodes!
 // Coordinates are normalized in a [-360..360, -260..260] draggable star-map canvas.
 
 export const TALENT_BRANCHES = {
@@ -64,7 +64,7 @@ export const TALENTS = [
     id: 'surge_flash',
     branch: 'surge', name: '基石：原画一闪', keystone: true, maxRank: 1, cost: 4,
     x: -345, y: -155, requires: ['surge_chain', 'surge_value'],
-    desc: '【终极演出】钓起稀有及以上时触发黑白高反差作画冲击帧（挂机 65% 触发，手点 100%），收益直接 ×1.85！',
+    desc: '【终极演出】钓起稀有及以上时触发黑白高反差作画冲击帧（挂机 65% 触发，手点 100%），收益直接 ×2.6！',
     effect: (r) => (r ? { sakugaFlash: true } : {}),
   },
 
@@ -94,14 +94,14 @@ export const TALENTS = [
     id: 'loot_luck',
     branch: 'loot', name: '欧皇直觉', maxRank: 5, cost: 1,
     x: 260, y: -95, requires: ['loot_chest_upgrade'],
-    desc: '每级提升史诗/传说/神话装备与鱼类权重 +10%。',
+    desc: '每级提升幸运值 +0.10（提高稀有+鱼类权重与史诗+宝箱装备权重）。',
     effect: (r) => ({ luckAdd: 0.10 * r }),
   },
   {
     id: 'loot_frenzy',
     branch: 'loot', name: '基石：宝箱狂潮', keystone: true, maxRank: 1, cost: 3,
     x: 270, y: -185, requires: ['loot_chest_upgrade'],
-    desc: '【可视质变】每累计钓满 300 竿触发 8 秒「宝箱狂潮」，水面漂满浮箱，大幅爆出宝箱！',
+    desc: '【可视质变】每累计钓满 300 竿触发 12 秒「宝箱狂潮」，水面漂满浮箱，宝箱爆率飙升至 25%！',
     effect: (r) => (r ? { chestFrenzyEvery: 300 } : {}),
   },
   {
@@ -150,9 +150,9 @@ export const TALENTS = [
   },
   {
     id: 'auto_voyage',
-    branch: 'auto', name: '基石：36h 星海远航', keystone: true, maxRank: 1, cost: 4,
+    branch: 'auto', name: '基石：星海远航', keystone: true, maxRank: 1, cost: 4,
     x: -345, y: 155, requires: ['auto_dual_bait', 'auto_value'],
-    desc: '【超长线挂机核心】离线挂机上限暴增至 36 小时（效率最高 100%），并大幅提升离线宝箱与精灵蛋打捞率！',
+    desc: '【超长线挂机核心】离线挂机上限额外 +12 小时（点满深海导航可达 36h，效率最高 100%），并大幅提升离线宝箱与精灵蛋打捞率！',
     effect: (r) => (r ? { offlineHoursAdd: 12, offlineMult: 1.15, offlineBonusChest: true } : {}),
   },
 
@@ -175,7 +175,7 @@ export const TALENTS = [
     id: 'eye_variant',
     branch: 'eye', name: '基石：异色观测者', keystone: true, maxRank: 1, cost: 2,
     x: 175, y: 125, requires: ['eye_crown'],
-    desc: '【可视质变】解锁 ⚡赛博故障 / 👁️深渊畸变 / ✏️原画手稿 3 种华丽变异鱼形态（最高 11 倍价值）！',
+    desc: '【可视质变】解锁 ⚡赛博故障 / 👁️深渊畸变 / ✏️原画线稿 3 种华丽变异鱼形态（最高 11 倍价值）！',
     effect: (r) => (r ? { unlockAllVariants: true, variantMult: 1.35 } : {}),
   },
   {
@@ -189,7 +189,7 @@ export const TALENTS = [
     id: 'eye_rift',
     branch: 'eye', name: '基石：跨维时空裂隙', keystone: true, maxRank: 1, cost: 3,
     x: 270, y: 185, requires: ['eye_variant'],
-    desc: '【可视质变】水面每 55 秒开启紫色次元裂隙，期间抛竿有 25% 概率跨级偷钓更高钓点的奇物与宝箱！',
+    desc: '【可视质变】水面每 35 秒开启 14 秒紫色次元裂隙，期间抛竿有 35% 概率跨级偷钓更高钓点的奇物！',
     effect: (r) => (r ? { crossDimRift: true } : {}),
   },
   {
